@@ -56,21 +56,28 @@ A capable model still underperforms its potential on your project — not for la
 
 Two ways in — pick whichever matches where you are.
 
-**From your terminal** — download the current stable [AGENTS.md](https://github.com/yeasy/agentgo/blob/v1.15.1/AGENTS.md) into your project root:
+Run these commands in the project root. An existing file stays in place while you review the differences.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.md -o AGENTS.md
+candidate=$(mktemp ./AGENTS.md.XXXXXX) &&
+curl -fsSL https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.md -o "$candidate" &&
+if [ -e AGENTS.md ] || [ -L AGENTS.md ]; then
+    echo "$candidate"
+    diff -u AGENTS.md "$candidate"
+else
+    ln "$candidate" AGENTS.md && rm "$candidate"
+fi
 ```
 
 Then reopen an AGENTS.md-aware agent, or add the small alias/import shown in the compatibility section for tools that use another filename. These commands use the current stable release. To preview unreleased changes, replace `v1.15.1` with `main`; `main` is an unreleased edge channel and may not match a published release.
 
 **From inside your agent (Codex / Claude Code)** — paste this one line into the chat and let the agent fetch, read, and bootstrap in a single shot:
 
-> **"Download [https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.md](https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.md) to ./AGENTS.md, read it, and initialize this project per its instructions."**
+> **"Download [https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.md](https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.md). Compare the template with any existing ./AGENTS.md and show me the proposed merge. If the file is absent, install it and initialize the project."**
 
 The agent will ask permission to fetch the file and write into your project — **grant it**, otherwise it can only suggest without acting. When project work needs adaptation or durable memory, the agent bootstraps `.agents/` automatically.
 
-> **Windows users:** on PowerShell 5, use `Invoke-WebRequest -Uri <URL> -OutFile AGENTS.md`.
+> On PowerShell 5, download to a temporary file with `$candidate = New-TemporaryFile` and `Invoke-WebRequest -Uri <URL> -OutFile $candidate.FullName`. Review it alongside any existing `AGENTS.md` before merging.
 
 ## First Run
 

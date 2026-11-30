@@ -56,21 +56,28 @@
 
 两种方式，按你当前所在位置任选其一。
 
-**在终端里** —— 把当前稳定版 [AGENTS.zh-CN.md](https://github.com/yeasy/agentgo/blob/v1.15.1/AGENTS.zh-CN.md) 下载到项目根目录并保存为 `AGENTS.md`（AGENTS 规范要求文件名固定）：
+在项目根目录运行以下命令。已有的规则文件会保留，供你对照差异后合并。
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.zh-CN.md -o AGENTS.md
+candidate=$(mktemp ./AGENTS.md.XXXXXX) &&
+curl -fsSL https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.zh-CN.md -o "$candidate" &&
+if [ -e AGENTS.md ] || [ -L AGENTS.md ]; then
+    echo "$candidate"
+    diff -u AGENTS.md "$candidate"
+else
+    ln "$candidate" AGENTS.md && rm "$candidate"
+fi
 ```
 
 然后重新打开支持 AGENTS.md 的 Agent；对使用其他文件名的工具，按下方兼容性说明加一个很小的别名或 import。以上命令使用当前稳定版。若要预览未发布变更，把 `v1.15.1` 换成 `main`；`main` 是未发布的 edge 通道，内容可能与已发布版本不同。
 
 **在 Agent 里（Codex / Claude Code）** —— 把这一行贴进对话框，让 Agent 一次性完成拉取、阅读、bootstrap：
 
-> **"下载 [https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.zh-CN.md](https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.zh-CN.md) 到 ./AGENTS.md，阅读它，并按其中说明初始化本项目。"**
+> **"下载 [https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.zh-CN.md](https://raw.githubusercontent.com/yeasy/agentgo/v1.15.1/AGENTS.zh-CN.md)。如果已有 ./AGENTS.md，请对比模板并展示合并建议。如果还没有该文件，请安装模板并初始化项目。"**
 
 Agent 会向你申请“拉取文件 / 写入项目”的权限——**请允许**，否则它只能给建议而无法落地。当项目工作需要适配或持久记忆时，Agent 会自动 bootstrap `.agents/`。
 
-> **Windows 用户：** PowerShell 5 下请用 `Invoke-WebRequest -Uri <URL> -OutFile AGENTS.md`。
+> 在 PowerShell 5 中，先用 `$candidate = New-TemporaryFile` 和 `Invoke-WebRequest -Uri <URL> -OutFile $candidate.FullName` 下载临时文件，再与已有的 `AGENTS.md` 对照合并。
 
 ## 第一次体验
 
