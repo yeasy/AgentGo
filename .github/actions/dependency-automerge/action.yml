@@ -1,0 +1,23 @@
+name: Dependency auto-merge
+description: Merge verified dependency updates after the configured checks succeed.
+inputs:
+  required-checks:
+    description: JSON array of required GitHub Actions check names.
+    required: true
+  post-merge-workflows:
+    description: JSON array of workflow filenames to dispatch on the default branch after a merge.
+    default: '[]'
+  dry-run:
+    description: Evaluate pull requests without merging or dispatching.
+    default: 'true'
+runs:
+  using: composite
+  steps:
+    - name: Check and merge eligible dependency updates
+      shell: bash
+      env:
+        REQUIRED_CHECKS: ${{ inputs.required-checks }}
+        POST_MERGE_WORKFLOWS: ${{ inputs.post-merge-workflows }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        GH_PROMPT_DISABLED: '1'
+      run: python3 "$GITHUB_ACTION_PATH/dependency_automerge.py"
