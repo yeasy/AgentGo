@@ -5,7 +5,7 @@ import importlib.util
 import io
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 
 SCRIPT = (
@@ -100,6 +100,15 @@ def ready_api():
 
 
 class DependencyAutomergeTests(unittest.TestCase):
+    def test_mergeability_is_retried_only_while_github_is_calculating(self):
+        path = f"{PATH}/pulls/7"
+        loading = dict(PULL, mergeable=None, mergeable_state="unknown")
+        request = Mock(side_effect=[loading, PULL])
+        with patch.object(gate.time, "sleep") as wait:
+            self.assertIs(gate.settled_pull(path, request), PULL)
+        self.assertEqual(request.call_count, 2)
+        wait.assert_called_once_with(2)
+
     def test_complete_group_members_parsed(self):
         self.assertEqual(gate.signed_updates(GROUP), [
             ("actions/setup-node", "7.1.0", "7.2.0"),

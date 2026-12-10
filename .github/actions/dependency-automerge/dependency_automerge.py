@@ -3,6 +3,7 @@ import json
 import os
 import re
 import subprocess
+import time
 from collections import Counter
 from urllib.parse import quote, urlencode
 
@@ -217,6 +218,19 @@ def validate_files(repo, base_sha, files, updates, head_branch, request):
         raise Hold("every workflow dependency must match a changed pin")
 
 
+def settled_pull(path, request):
+    pr = request(path)
+    # GitHub computes mergeability asynchronously after a base branch update.
+    for delay in (2, 4):
+        if pr.get("state") != "open" or (
+            pr.get("mergeable") is not None and pr.get("mergeable_state") != "unknown"
+        ):
+            break
+        time.sleep(delay)
+        pr = request(path)
+    return pr
+
+
 def pull_identity(pr, repo, branch):
     head = pr["head"]
     if (
@@ -332,12 +346,12 @@ def process(repo, required, workflows, dry_run, request=api):
         number = listed["number"]
         path = f"repos/{repo}/pulls/{number}"
         try:
-            pr = request(path)
+            pr = settled_pull(path, request)
             head = check_pull(repo, branch, pr, required, request)
             if dry_run:
                 print(f"#{number} eligible at {head}")
                 continue
-            if pull_identity(request(path), repo, branch) != head:
+            if pull_identity(settled_pull(path, request), repo, branch) != head:
                 raise Hold("head changed after checks were verified")
             try:
                 response = request(
