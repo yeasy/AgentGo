@@ -53,6 +53,18 @@ class DocsContractTests(unittest.TestCase):
         )
         self.assertIn(expected_error, errors)
 
+    def test_task_definition_in_both_templates(self):
+        for text, heading, fields in (
+            (self.english, "Purpose", ["Goal", "Deliverables", "Acceptance criteria"]),
+            (self.chinese, "目的", ["目标", "交付成果", "验收标准"]),
+        ):
+            with self.subTest(heading=heading):
+                section = validate_docs.extract_heading_section(text, 2, heading)
+                self.assertEqual(
+                    re.findall(r"^- \*\*([^*]+)\*\*", section, re.MULTILINE),
+                    fields,
+                )
+
     def test_documents_fit_context_budget(self):
         for path in (self.english_path, self.chinese_path):
             with self.subTest(path=path.name):
