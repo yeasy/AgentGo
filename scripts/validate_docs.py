@@ -21,10 +21,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 28_672
-RELEASE_LOCK_VERSION = "1.16.0"
+RELEASE_LOCK_VERSION = "1.17.0"
 PROTOCOL_CONTENT_DIGESTS = {
-    "AGENTS.md": "04cbdb6d215565970456e49c99e2d6af812216eeab2fdd0b25878add083e3983",
-    "AGENTS.zh-CN.md": "a33c4e155fa437b2896ff341ea4d42e382b3a50dd03b7e28d1bcb8cb0f0401b4",
+    "AGENTS.md": "c95feb12144c591d95f93f62bd59b0a4bea4a58a32ab1ce71dbc01debbbcf952",
+    "AGENTS.zh-CN.md": "ed3f7d656df06c8abb05274d0d345aa64f7098b00af91ddc22457442c373fdce",
 }
 NUMERIC_IDENTIFIER = r"(?:0|[1-9][0-9]*)"
 NON_NUMERIC_IDENTIFIER = r"(?:[0-9]*[A-Za-z-][0-9A-Za-z-]*)"

@@ -32,7 +32,7 @@
 
 ## What It Solves
 
-Describe the outcome you want. The [AgentGo protocol](https://raw.githubusercontent.com/yeasy/agentgo/v1.16.0/AGENTS.md) directs the agent to identify the deliverables, choose checks that demonstrate success, and keep working within the scope you authorized. For a diagnosis or review, it reports findings without changing the project. For a fix, it investigates, repairs, and verifies the result. Pushing, publishing and deploying still require explicit authorization.
+Describe the outcome you want. The [AgentGo protocol](https://raw.githubusercontent.com/yeasy/agentgo/v1.17.0/AGENTS.md) directs the agent to identify the deliverables, choose checks that demonstrate success, and keep working within the scope you authorized. For a diagnosis or review, it reports findings without changing the project. For a fix, it investigates, repairs, and verifies the result. Pushing, publishing and deploying still require explicit authorization.
 
 Install one `AGENTS.md` in the project root. The agent keeps project knowledge and lessons from earlier tasks in `.agents/` so it can reuse them across sessions without rewriting the protocol.
 
@@ -46,7 +46,7 @@ Run these commands in the project root. An existing file stays in place while yo
 
 ```bash
 candidate=$(mktemp ./AGENTS.md.XXXXXX) &&
-curl -fsSL https://raw.githubusercontent.com/yeasy/agentgo/v1.16.0/AGENTS.md -o "$candidate" &&
+curl -fsSL https://raw.githubusercontent.com/yeasy/agentgo/v1.17.0/AGENTS.md -o "$candidate" &&
 if [ -e AGENTS.md ] || [ -L AGENTS.md ]; then
     echo "$candidate"
     diff -u AGENTS.md "$candidate"
@@ -55,11 +55,11 @@ else
 fi
 ```
 
-These commands use the current stable release. To preview the unreleased edge channel, replace `v1.16.0` with `main`. Reopen your agent after installation. See [Compatibility](#compatibility) if it expects a different filename.
+These commands use the current stable release. To preview the unreleased edge channel, replace `v1.17.0` with `main`. Reopen your agent after installation. See [Compatibility](#compatibility) if it expects a different filename.
 
 **To install through your agent**, paste this request.
 
-> Download https://raw.githubusercontent.com/yeasy/agentgo/v1.16.0/AGENTS.md to a temporary file. If `./AGENTS.md` already exists, show the differences and preserve the original. Otherwise install it as `./AGENTS.md`, verify the installed copy against the download, and initialize the project.
+> Download https://raw.githubusercontent.com/yeasy/agentgo/v1.17.0/AGENTS.md to a temporary file. If `./AGENTS.md` already exists, show the differences and preserve the original. Otherwise install it as `./AGENTS.md`, verify the installed copy against the download, and initialize the project.
 
 > On PowerShell 5, download to a temporary file with `$candidate = New-TemporaryFile` and `Invoke-WebRequest -Uri <URL> -OutFile $candidate.FullName`. Review it alongside any existing `AGENTS.md` before merging.
 
@@ -87,7 +87,7 @@ If a step fails, the agent tries safe alternatives and continues independent wor
 
 | Situation | Expected behavior |
 |:--|:--|
-| `.agents/` cannot be written | Continue read-only, report the failed write, and provide the intended note or patch in the response. |
+| `.agents/` cannot be written | Keep existing files intact, report the unsaved note and continue authorized work wherever writes are allowed. |
 | `.agents/` is damaged or has unresolved internal contradictions | Preserve the affected data and ask before rewriting it; correct verifiably stale facts directly against current project files. |
 | Project type or commands were misclassified | State the classification evidence, narrow the current task, and update `project-overview.md` after correction. |
 | Multiple agents edit `.agents/` at once | Re-read before writing; if content changed, preserve both versions and ask before merging or deleting either side. |
@@ -98,11 +98,11 @@ If a step fails, the agent tries safe alternatives and continues independent wor
 
 ### Boot Flow
 
-Each session starts with `AGENTS.md` and, when available, the project overview, standing corrections, and recent changes in `.agents/`. Read-only questions can proceed without creating files. The first change or durable note can use a minimal setup limited to the task. A full initialization or rescan includes a read-only project review.
+At startup, the agent reads `AGENTS.md` and any existing project overview, standing corrections and recent log entries. Routine edits can proceed without creating `.agents/`. The agent creates it for reusable knowledge or on request. A full setup or rescan includes a read-only review.
 
 ### Execution and Verification
 
-The agent checks relevant project guidance, then works through the acceptance criteria. If a check fails, it investigates the cause, corrects the problem within scope, and checks again. When progress depends on missing access or a decision, it finishes independent work and reports the verified portion, the gap, and what would unblock it.
+The agent checks the result against the original request and uses independent evidence for consequential decisions. When a check fails, it fixes the cause within scope and checks again. If progress stalls, it weighs alternatives against time and cost limits, finishes independent work and reports any gaps.
 
 ```mermaid
 flowchart TD
@@ -118,7 +118,7 @@ flowchart TD
 
 ### Project Memory
 
-The agent records reusable findings in `.agents/` and logs changes in `changelog.md`. It tracks trial outcomes and important corrections in `memory/outcomes.md`. A standing correction in `memory/project-overview.md` helps later sessions avoid repeating a mistake. It cannot grant permissions.
+Keep notes that will help a future task. The agent updates existing entries where possible, logs changes in `changelog.md` and tracks candidate trials and material outcomes in `memory/outcomes.md`. Standing corrections in `memory/project-overview.md` guide future work without granting permissions.
 
 When notes become stale or duplicated, the agent checks them against current evidence. A candidate workflow needs repeated success and your confirmation before promotion.
 
@@ -135,6 +135,8 @@ When notes become stale or duplicated, the agent checks them against current evi
 For the filter example, run the regression test against the broken page, confirm it catches the blank screen, then repeat it after the fix. Check both the empty state and the restored list. If only the automated test ran, say which behavior still needs a browser check.
 
 Verify feedback against the current result. If a defect returns, revisit the diagnosis and check other affected paths. Compare before and after outputs for claims of unchanged behavior. For performance claims, make measurements reproducible and include slow cases alongside averages.
+
+Maintainers can [run behavior checks](./CONTRIBUTING.md#behavior-checks) with a real agent on temporary projects. These checks are optional for users and require no changes to installed templates.
 
 ### Existing Projects
 
@@ -208,7 +210,7 @@ These permissions apply within the authorized task. Read-only requests leave pro
 | Secret requirements | `.agents/memory/secret-requirements.md` | Names, sources, scopes, and owners only; no secret values |
 | Obsolete agent-only configs | `.agents/archive/` | **Archived only after user confirmation** |
 | Obsolete human-facing docs | Project docs archive, e.g. `docs/archive/` | **Archived only after user confirmation** |
-| Project metadata, review findings, and memory | `.agents/` | Agent creates when first needed and updates after meaningful work |
+| Project metadata, review findings, and memory | `.agents/` | Create on request or for reusable knowledge |
 | Stable protocol | `AGENTS.md` | **Humans only**, unless the user explicitly asks to edit AGENTS.md |
 
 ---
@@ -253,7 +255,7 @@ Common team pattern:
 <details>
 <summary><strong>How do I update AGENTS.md later?</strong></summary>
 
-Check the version on the first line, for example `AGENTS.md v1.16.0`. Use the [installation steps](#getting-started) for the same language to compare the stable release with your local file. Review the diff and preserve your edits before replacing `AGENTS.md`. Keep `.agents/` intact.
+Check the version on the first line, for example `AGENTS.md v1.17.0`. Use the [installation steps](#getting-started) for the same language to compare the stable release with your local file. Review the diff and preserve your edits before replacing `AGENTS.md`. Keep `.agents/` intact.
 
 An agent can check for new versions, but replacing the protocol requires your explicit request. Changes to trust, permissions or hard constraints require explicit confirmation even if the local file is unmodified. After updating, restart the agent or use the [rescan prompt](#first-run).
 

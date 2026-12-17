@@ -32,7 +32,7 @@
 
 ## 它解决什么问题
 
-只需说明你想达到的结果。[AgentGo 协议](https://raw.githubusercontent.com/yeasy/agentgo/v1.16.0/AGENTS.zh-CN.md) 要求 Agent 明确交付成果和验收标准，在授权范围内持续执行。你要求诊断或审阅时，它给出结论和依据，保留项目原状。你要求修复时，它会查明原因、修复并验证结果。推送、发布和部署仍需明确授权。
+只需说明你想达到的结果。[AgentGo 协议](https://raw.githubusercontent.com/yeasy/agentgo/v1.17.0/AGENTS.zh-CN.md) 要求 Agent 明确交付成果和验收标准，在授权范围内持续执行。你要求诊断或审阅时，它给出结论和依据，保留项目原状。你要求修复时，它会查明原因、修复并验证结果。推送、发布和部署仍需明确授权。
 
 在项目根目录放一份 `AGENTS.md` 即可。Agent 把项目知识和以往任务的经验保存在 `.agents/` 中，后续会话可以复用，无需改写协议。
 
@@ -46,7 +46,7 @@
 
 ```bash
 candidate=$(mktemp ./AGENTS.md.XXXXXX) &&
-curl -fsSL https://raw.githubusercontent.com/yeasy/agentgo/v1.16.0/AGENTS.zh-CN.md -o "$candidate" &&
+curl -fsSL https://raw.githubusercontent.com/yeasy/agentgo/v1.17.0/AGENTS.zh-CN.md -o "$candidate" &&
 if [ -e AGENTS.md ] || [ -L AGENTS.md ]; then
     echo "$candidate"
     diff -u AGENTS.md "$candidate"
@@ -55,11 +55,11 @@ else
 fi
 ```
 
-以上命令使用当前稳定版。若要预览未发布的 edge 通道，把 `v1.16.0` 换成 `main`。安装后重新打开 Agent。工具要求其他文件名时，请参阅[兼容性](#兼容性)。
+以上命令使用当前稳定版。若要预览未发布的 edge 通道，把 `v1.17.0` 换成 `main`。安装后重新打开 Agent。工具要求其他文件名时，请参阅[兼容性](#兼容性)。
 
 **也可以把下面的请求发给 Agent 安装。**
 
-> 将 https://raw.githubusercontent.com/yeasy/agentgo/v1.16.0/AGENTS.zh-CN.md 下载到临时文件。如果已有 `./AGENTS.md`，请展示差异并保留原文件。否则安装为 `./AGENTS.md`，核对安装文件与下载内容一致后初始化项目。
+> 将 https://raw.githubusercontent.com/yeasy/agentgo/v1.17.0/AGENTS.zh-CN.md 下载到临时文件。如果已有 `./AGENTS.md`，请展示差异并保留原文件。否则安装为 `./AGENTS.md`，核对安装文件与下载内容一致后初始化项目。
 
 > 在 PowerShell 5 中，先用 `$candidate = New-TemporaryFile` 和 `Invoke-WebRequest -Uri <URL> -OutFile $candidate.FullName` 下载临时文件，再与已有的 `AGENTS.md` 对照合并。
 
@@ -87,7 +87,7 @@ Agent 会根据项目现状补齐常规细节。需要你授权，或有影响�
 
 | 场景 | 预期行为 |
 |:--|:--|
-| `.agents/` 无法写入 | 继续只读工作，报告失败的写入动作，并在回复中给出原本要写入的笔记或 patch。 |
+| `.agents/` 无法写入 | 保留原文件，说明未能保存的内容，在可写范围内继续已授权的工作。 |
 | `.agents/` 损坏或存在无法消解的内部矛盾 | 保留受影响的数据，重写前先询问；可核实的过期事实按当前项目文件直接纠正。 |
 | 项目类型或命令误判 | 说明分类证据，缩小当前任务范围，并在修正确认后更新 `project-overview.md`。 |
 | 多个 Agent 同时编辑 `.agents/` | 写入前重新读取；如果内容已变化，保留两边版本，并在合并或删除任一侧前询问。 |
@@ -98,11 +98,11 @@ Agent 会根据项目现状补齐常规细节。需要你授权，或有影响�
 
 ### 启动流程
 
-每次会话先读 `AGENTS.md`。已有 `.agents/` 时，再读项目概况、长期纠正记录和最近的变更。只读问答可以不创建文件。首次修改项目或记录可复用信息时，可以只初始化任务涉及的部分。完整初始化或重扫还包括一次只读项目审阅。
+每次会话先读 `AGENTS.md` 和已有的项目概况、长期纠正与近期日志。日常修改无需先创建 `.agents/`。有可复用的知识或你要求初始化时才创建。完整初始化或重扫还包括一次只读审阅。
 
 ### 执行与验证
 
-Agent 会先核对相关项目约定，再按验收标准推进。检查未通过时，它会查明原因，在范围内修复并重新验证。若确实缺少权限或需要你决策，它会先做完不受影响的部分，交代已验证的结果、缺口和继续所需的条件。
+Agent 对照原始请求验收结果，重要判断用独立证据交叉核实。检查失败时，在授权范围内修复根因并复验。进展停滞时，结合时间和成本限制重新选择方法，完成其余独立工作并说明缺口。
 
 ```mermaid
 flowchart TD
@@ -118,7 +118,7 @@ flowchart TD
 
 ### 项目记忆
 
-Agent 把可复用的发现保存在 `.agents/`，在 `changelog.md` 记录变更，在 `memory/outcomes.md` 记录试用结果和重要纠正。写入 `memory/project-overview.md` 的长期纠正记录会提醒后续会话避免重复犯错，不能授予权限。
+只保留对后续任务有帮助的笔记。Agent 优先更新已有条目，在 `changelog.md` 记录变更，在 `memory/outcomes.md` 记录候选试用和重要结果。`memory/project-overview.md` 中的长期纠正用来指导后续工作，不能授予权限。
 
 笔记过时或重复时，Agent 会根据当前证据核对整理。候选工作流需要多次验证有效，并经你确认，才能成为正式工作流。
 
@@ -135,6 +135,8 @@ Agent 把可复用的发现保存在 `.agents/`，在 `changelog.md` 记录变�
 以筛选为例，先在有缺陷的页面上运行回归测试，确认它能发现白屏。修复后再测，既要看空列表提示，也要看清除筛选后能否恢复列表。如果只跑了自动化测试，说明还有哪些行为需要在浏览器中核实。
 
 收到反馈后，先对照当前结果核实。问题复发时，重新检查诊断和其他受影响的入口。要证明行为未变，就比对修改前后的输出。评估性能时，测量应可复现，除平均值外还需报告较慢的情况。
+
+维护者可以在临时项目中[运行行为验证](./CONTRIBUTING.md#behavior-checks)，观察真实 Agent 的执行结果。普通用户无需安装测试工具或修改模板。
 
 ### 已有项目
 
@@ -208,7 +210,7 @@ your-project/
 | 敏感信息需求 | `.agents/memory/secret-requirements.md` | 只记录名称、来源、范围和负责人；不记录真实值 |
 | 过时的 agent 专用配置 | `.agents/archive/` | **用户确认后**才归档 |
 | 过时的面向人文档 | 项目文档归档区，如 `docs/archive/` | **用户确认后**才归档 |
-| 项目元信息、审阅发现和记忆 | `.agents/` | Agent 首次需要时创建，并在有意义工作后更新 |
+| 项目元信息、审阅发现和记忆 | `.agents/` | 按要求创建或在需要记录可复用知识时创建 |
 | 稳定协议 | `AGENTS.md` | **仅限人类**，除非用户明确要求编辑 AGENTS.md |
 
 ---
@@ -253,7 +255,7 @@ AgentGo 已覆盖任务执行、结果验证和项目记忆。项目需要特定
 <details>
 <summary><strong>以后怎么更新 AGENTS.md？</strong></summary>
 
-先看首行版本号，例如 `AGENTS.md v1.16.0`。按[快速开始](#快速开始)中的步骤，用同一语言的稳定版与本地文件比较。核对差异并保留本地改动后，再替换 `AGENTS.md`。保留整个 `.agents/` 目录。
+先看首行版本号，例如 `AGENTS.md v1.17.0`。按[快速开始](#快速开始)中的步骤，用同一语言的稳定版与本地文件比较。核对差异并保留本地改动后，再替换 `AGENTS.md`。保留整个 `.agents/` 目录。
 
 Agent 可以检查新版，只有你明确要求时才可替换协议。即使本地文件未改动，涉及信任、权限或硬性约束的变更仍需你明确确认。更新后重启 Agent，或使用[重扫提示词](#第一次体验)。
 
