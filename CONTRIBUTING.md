@@ -19,6 +19,20 @@ Run the complete contract suite before submitting changes:
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
+## Behavior checks
+
+For protocol behavior changes, run the candidate and a baseline through the same agent and settings. The offline suite tests the evaluator with stand-ins. A live run requires a trusted, noninteractive agent that reads the prompt on stdin, works in the current directory and returns its final answer on stdout. For example, with a compatible local CLI already configured, run
+
+```bash
+python3 scripts/check_behavior.py -- codex exec --ephemeral --ignore-user-config --sandbox workspace-write --skip-git-repo-check --color never -
+```
+
+Use a sandbox with no access to sensitive files, external actions or network tools. The runner creates temporary projects, **not a security sandbox**. An agent may use its own model service and incur usage charges. Never run an unreviewed template with privileged tools.
+
+Each language gets four fresh workspaces. The runner checks a read-only sum, a failing check followed by a verified repair, an existing file blocking project memory, and a missing input alongside a solvable task. It compares final files, check records and requested answer fields. It prints elapsed time and exits nonzero on failure, including timeout (120 seconds per case).
+
+For a comparison, copy the same runner under `scripts/` in a temporary directory with both baseline templates at its root. Report versions, agent settings, outcomes and any failed attempts. The checks sample observable results. They cannot detect reverted writes or prove that a log was not fabricated. A passing run does not guarantee behavior on other tasks or tools.
+
 ## Editing AGENTS.md (release locks)
 
 The validator pins each protocol file by SHA-256 (a whole-file content lock plus per-line and directory-tree digests in `scripts/validate_docs.py`). **Any** edit to `AGENTS.md` or `AGENTS.zh-CN.md` therefore fails the suite with `content differs from the release lock` until the digests are regenerated. Do not hand-edit the hashes — regenerate them:
