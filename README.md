@@ -1,50 +1,32 @@
 <h1 align="center">AgentGo</h1>
 
 <p align="center">
-  <strong>One AGENTS.md makes any project agent-ready.</strong>
+  <strong>A bilingual, single-file AGENTS.md template that makes any project agent-ready.</strong>
 </p>
 
 <p align="center">
-  <sub>Set the goal. The agent works through failures and verifies the result.</sub>
+  English | <a href="./README.zh-CN.md">简体中文</a>
+  <a href="https://agents.md/"><img src="https://img.shields.io/badge/AGENTS.md-spec-brightgreen" alt="AGENTS.md spec"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/yeasy/agentgo" alt="License"></a>
 </p>
-
-<p align="center">English | <a href="./README.zh-CN.md">简体中文</a></p>
-
-<p align="center">
-  <a href="#getting-started">Getting Started</a> •
-  <a href="#compatibility">Compatibility</a> •
-  <a href="#how-it-works">How It Works</a> •
-  <a href="#faq">FAQ</a>
-</p>
-
-<p align="center">
-  <a href="https://agents.md/"><img src="https://img.shields.io/badge/AGENTS.md-spec_compliant-brightgreen" alt="AGENTS.md spec"></a>
-  <img src="https://img.shields.io/badge/Claude_Code-compatible-blueviolet?logo=anthropic" alt="Claude Code">
-  <img src="https://img.shields.io/badge/Codex-compatible-blue?logo=openai" alt="Codex">
-  <img src="https://img.shields.io/badge/Cursor-compatible-orange" alt="Cursor">
-  <img src="https://img.shields.io/badge/Copilot-compatible-lightgrey?logo=github" alt="Copilot">
-  <img src="https://img.shields.io/badge/Windsurf-compatible-teal" alt="Windsurf">
-  <img src="https://img.shields.io/badge/Gemini_CLI-compatible-yellow?logo=google" alt="Gemini CLI">
-  <img src="https://img.shields.io/github/license/yeasy/agentgo" alt="License">
-</p>
-
----
-
-## What It Solves
-
-Describe the outcome you want. The [AgentGo protocol](https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.md) guides the agent from your request to a verified result. Ask for a diagnosis or review and it reports findings without changing your project. Ask for a fix and it checks the cause, repairs affected paths and tests the result. Pushing, publishing and deploying require explicit authorization.
-
-Install one `AGENTS.md` in the project root. With permission and write access, the agent can keep reusable project knowledge in `.agents/`. If the tool blocks writes there, the agent tells you what it couldn't save and continues the authorized work.
-
----
 
 ## Getting Started
 
-Choose one method in the project root. Each uses the current stable release (`v2.0.0`), checks the English file's SHA-256 digest and preserves any existing `AGENTS.md`. If the files differ, review the diff and the saved candidate before merging your rules.
+Paste this request into your agent from the project root. It installs the current stable release (`v2.0.0`), checks the file's SHA-256 digest and preserves any existing `AGENTS.md`.
 
-**Paste this request into your agent.**
+```text
+Download https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.md to a temporary file.
+Verify SHA-256 91c92e2b482dc77eea8b40fbf221855a7025adb5c8d79978124f7860097e5548.
+If download or verification fails, discard this download and stop.
+Only if ./AGENTS.md is absent, install without overwriting, verify the result, initialize the project and report memory access.
+Preserve existing files and links.
+If an existing regular file differs, show the diff and keep the download for review.
+Otherwise remove only this temporary download.
+```
 
-> Download https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.md to a temporary file. Verify SHA-256 `91c92e2b482dc77eea8b40fbf221855a7025adb5c8d79978124f7860097e5548`. If download or verification fails, discard this download and stop. Only if `./AGENTS.md` is absent, install without overwriting, verify the result, initialize the project and report memory access. Preserve existing files and links. If an existing regular file differs, show the diff and keep the download for review. Otherwise remove only this temporary download.
+Works with Codex, Claude Code, Cursor, Copilot, Windsurf and Gemini CLI. Some versions need a setting or an import, see [Compatibility](#compatibility).
+
+Prefer a terminal? These commands run the same checks. If your `AGENTS.md` differs, review the diff and the saved candidate before merging your rules.
 
 <details>
 <summary><strong>macOS or Linux with Bash or Zsh</strong></summary>
@@ -114,7 +96,24 @@ Use `curl`, `link` and either `sha256sum` or `shasum` on a filesystem that suppo
 
 </details>
 
-Reopen your agent after installation. Check [Compatibility](#compatibility) if the file isn't loaded or project memory is read-only. To preview the unreleased edge channel, review [the file on main](https://github.com/yeasy/agentgo/blob/main/AGENTS.md) separately. Its digest may differ from the release.
+Reopen your agent after installation, then try a read-only request.
+
+```text
+Without changing any files, list this project's entry points and
+how to verify a change. Cite the files you used.
+```
+
+If the file isn't loaded or project memory is read-only, check your tool under [Compatibility](#compatibility). To preview the unreleased edge channel, review [the file on main](https://github.com/yeasy/agentgo/blob/main/AGENTS.md) separately. Its digest may differ from the release.
+
+---
+
+## What It Solves
+
+Describe the outcome you want. The [AgentGo protocol](https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.md) guides the agent from your request to a verified result. Ask for a diagnosis or review and it reports findings without changing your project. Ask for a fix and it checks the cause, repairs affected paths and tests the result. Pushing, publishing and deploying require explicit authorization.
+
+Install one `AGENTS.md` in the project root. With permission and write access, the agent can keep reusable project knowledge in `.agents/`. If the tool blocks writes there, the agent tells you what it couldn't save and continues the authorized work.
+
+---
 
 ## First Run
 

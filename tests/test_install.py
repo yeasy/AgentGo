@@ -18,8 +18,8 @@ import validate_docs
 
 EDITIONS = ("", ".zh-CN")
 HEADINGS = (
-    ("## What It Solves", "## 它解决什么问题"),
     ("## Getting Started", "## 快速开始"),
+    ("## What It Solves", "## 它解决什么问题"),
     ("## First Run", "## 第一次体验"),
     ("## Failure and Recovery", "## 失败与恢复"),
     ("## How It Works", "## 工作原理"),
@@ -86,7 +86,7 @@ class InstallTests(unittest.TestCase):
             version = source.splitlines()[0].split()[2].decode()
             url = f"https://raw.githubusercontent.com/yeasy/agentgo/{version}/{name}"
             self.assertIn(f"]({url})", doc)
-            prompt, = re.findall(r"^> .*https://raw\.githubusercontent\.com/.*$", doc, re.M)
+            prompt = re.findall(r"^```text\n([\s\S]*?)^```$", doc, re.M)[0]
             for mode, snippet in (("chat", prompt), ("bash", block(doc, "bash")),
                                   ("powershell", block(doc, "powershell"))):
                 with self.subTest(edition=suffix, mode=mode):

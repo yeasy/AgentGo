@@ -1,50 +1,32 @@
 <h1 align="center">AgentGo</h1>
 
 <p align="center">
-  <strong>一份 AGENTS.md，让任何项目 agent-ready。</strong>
+  <strong>中英文单文件 AGENTS.md 模板，让任何项目 agent-ready。</strong>
 </p>
 
 <p align="center">
-  <sub>你定目标，Agent 持续执行、自主纠错、验证结果。</sub>
+  <a href="./README.md">English</a> | 简体中文
+  <a href="https://agents.md/"><img src="https://img.shields.io/badge/AGENTS.md-spec-brightgreen" alt="AGENTS.md spec"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/yeasy/agentgo" alt="License"></a>
 </p>
-
-<p align="center"><a href="./README.md">English</a> | 简体中文</p>
-
-<p align="center">
-  <a href="#快速开始">快速开始</a> •
-  <a href="#兼容性">兼容性</a> •
-  <a href="#工作原理">工作原理</a> •
-  <a href="#常见问题">FAQ</a>
-</p>
-
-<p align="center">
-  <a href="https://agents.md/"><img src="https://img.shields.io/badge/AGENTS.md-spec_compliant-brightgreen" alt="AGENTS.md spec"></a>
-  <img src="https://img.shields.io/badge/Claude_Code-兼容-blueviolet?logo=anthropic" alt="Claude Code">
-  <img src="https://img.shields.io/badge/Codex-兼容-blue?logo=openai" alt="Codex">
-  <img src="https://img.shields.io/badge/Cursor-兼容-orange" alt="Cursor">
-  <img src="https://img.shields.io/badge/Copilot-兼容-lightgrey?logo=github" alt="Copilot">
-  <img src="https://img.shields.io/badge/Windsurf-兼容-teal" alt="Windsurf">
-  <img src="https://img.shields.io/badge/Gemini_CLI-兼容-yellow?logo=google" alt="Gemini CLI">
-  <img src="https://img.shields.io/github/license/yeasy/agentgo" alt="License">
-</p>
-
----
-
-## 它解决什么问题
-
-说明你想达到的结果，[AgentGo 协议](https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.zh-CN.md) 会引导 Agent 明确交付成果并验收。要求诊断或审阅时，它给出结论和依据，保留项目原状。要求修复时，它查明原因、修复受影响的入口并验证结果。推送、发布和部署仍需明确授权。
-
-只需在项目根目录安装一份 `AGENTS.md`。获得授权且目录可写时，Agent 会把可复用的项目知识保存在 `.agents/` 中。工具限制写入时，它会说明哪些内容未能保存，并继续已授权的工作。
-
----
 
 ## 快速开始
 
-在项目根目录任选一种方式。三种方式都使用当前稳定版（`v2.0.0`），校验中文模板的 SHA-256 摘要，保留已有的 `AGENTS.md`。如果内容不同，请对照差异和保留的候选文件合并本地规则。
+在项目根目录把以下请求发给 Agent。它会安装当前稳定版（`v2.0.0`），校验 SHA-256 摘要，保留已有的 `AGENTS.md`。
 
-**将以下请求发给 Agent。**
+```text
+下载 https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.zh-CN.md 到临时文件。
+核对 SHA-256 摘要 ae9e182913c04e72cc64c392aae0ddb93d75a698a9c2c78ea92fbda704a0c72a。
+下载或校验失败时，删除本次下载并停止安装。
+仅当 ./AGENTS.md 不存在时，以禁止覆盖的方式安装，核验结果，初始化项目并说明记忆读写权限。
+保留已有文件和符号链接。
+若已有普通文件且内容不同，展示差异并保留下载文件供审阅。
+其他情况只清理本次临时下载。
+```
 
-> 下载 https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.zh-CN.md 到临时文件，核对 SHA-256 摘要 `ae9e182913c04e72cc64c392aae0ddb93d75a698a9c2c78ea92fbda704a0c72a`。下载或校验失败时，删除本次下载并停止安装。仅当 `./AGENTS.md` 不存在时，以禁止覆盖的方式安装，核验结果，初始化项目并说明记忆读写权限。保留已有文件和符号链接。若已有普通文件且内容不同，展示差异并保留下载文件供审阅。其他情况只清理本次临时下载。
+适用于 Codex、Claude Code、Cursor、Copilot、Windsurf 和 Gemini CLI。部分版本需要调整设置或导入文件，请参阅[兼容性](#兼容性)。
+
+也可以在终端安装，校验方式相同。如果已有的 `AGENTS.md` 内容不同，请对照差异和保留的候选文件合并本地规则。
 
 <details>
 <summary><strong>macOS 或 Linux 的 Bash、Zsh 终端</strong></summary>
@@ -114,7 +96,24 @@
 
 </details>
 
-安装后重新打开 Agent。未加载协议或项目记忆只读时，请参阅[兼容性](#兼容性)。如需预览未发布的 edge 通道，请单独查看 [main 分支的文件](https://github.com/yeasy/agentgo/blob/main/AGENTS.zh-CN.md)，它的摘要可能与稳定版不同。
+安装后重新打开 Agent，先试一个只读任务。
+
+```text
+不要修改任何文件。列出这个项目的入口和验证改动的方法，
+并注明依据来自哪些文件。
+```
+
+未加载协议或项目记忆只读时，请参阅[兼容性](#兼容性)。如需预览未发布的 edge 通道，请单独查看 [main 分支的文件](https://github.com/yeasy/agentgo/blob/main/AGENTS.zh-CN.md)，它的摘要可能与稳定版不同。
+
+---
+
+## 它解决什么问题
+
+说明你想达到的结果，[AgentGo 协议](https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.zh-CN.md) 会引导 Agent 明确交付成果并验收。要求诊断或审阅时，它给出结论和依据，保留项目原状。要求修复时，它查明原因、修复受影响的入口并验证结果。推送、发布和部署仍需明确授权。
+
+只需在项目根目录安装一份 `AGENTS.md`。获得授权且目录可写时，Agent 会把可复用的项目知识保存在 `.agents/` 中。工具限制写入时，它会说明哪些内容未能保存，并继续已授权的工作。
+
+---
 
 ## 第一次体验
 
