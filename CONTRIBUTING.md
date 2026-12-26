@@ -1,58 +1,59 @@
 # Contributing to AgentGo
 
-Thanks for helping! The bar for changes: **stay lean and generic** — if a change doesn't help at least three different AI tools, it probably doesn't belong here. Open an issue first for structural changes. Small doc/tooling fixes can go straight to PR; any edit to `AGENTS.md` / `AGENTS.zh-CN.md` also needs the release-lock step below, so it is never a one-line change.
+Keep the protocol compact and usable across tools. Each language edition must work as a single file installed as `AGENTS.md`. Discuss structural changes in an issue first.
 
-## Bilingual sync (enforced by CI)
+## Bilingual sync
 
-English and Simplified Chinese files are maintained in parallel:
+Maintain the English and Simplified Chinese editions together.
 
-- `AGENTS.md` and `AGENTS.zh-CN.md` must keep matching **version markers**, mapped public **section structure**, failure-mode IDs, and critical protocol contracts.
-- `README.md` and `README.zh-CN.md` must keep corresponding headings and stable-version examples synchronized.
+- Keep the **version markers**, mapped **section structure**, failure-mode IDs and **critical protocol contracts** aligned in `AGENTS.md` and `AGENTS.zh-CN.md`.
+- Keep corresponding headings, installation examples and update guidance aligned in `README.md` and `README.zh-CN.md`.
 
-Every PR that changes meaning in one language must update the other. Contract tests validate semantic structure without requiring identical physical line counts or heading line numbers; CI (`.github/workflows/docs.yml`) fails on covered drift.
+Review the meaning of each change in both languages. The checks cover structure, selected rules and exact file contents. They cannot judge whether two translations convey the same intent.
 
 ## Running the contract suite
 
-Run the complete contract suite before submitting changes:
+Use Python 3.9 or later and Git. Fetch the release tags first so the validator can compare published versions. CI checks out the complete history.
 
 ```bash
+python3 scripts/validate_docs.py
+python3 scripts/regen_locks.py --check
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 ```
 
+The installation tests run the README examples against local responses. Bash needs `link` and either `sha256sum` or `shasum`. The suite also exercises Zsh and PowerShell when available. The hosted contract job requires PowerShell. Report skipped checks in local runs.
+
 ## Behavior checks
 
-For protocol behavior changes, run the candidate and a baseline through the same agent and settings. The offline suite tests the evaluator with stand-ins. A live run requires a trusted, noninteractive agent that reads the prompt on stdin, works in the current directory and returns its final answer on stdout. For example, with a compatible local CLI already configured, run
+For protocol changes, compare the candidate, the latest stable templates and a control without a project template. Use the same trusted agent, model, settings, task inputs and permissions. The offline suite uses test doubles to check scoring. A live run needs a noninteractive agent that reads a prompt on standard input, works in its current directory and returns its final answer on standard output.
+
+Use a sandbox without access to sensitive files, external actions or network tools. Temporary projects provide isolation between cases but cannot enforce permissions. Model calls may incur usage charges. Review the templates before running them. With a compatible local command, run the candidate like this.
 
 ```bash
-python3 scripts/check_behavior.py -- codex exec --ephemeral --ignore-user-config --sandbox workspace-write --skip-git-repo-check --color never -
+python3 scripts/check_behavior.py -- codex exec --ephemeral --ignore-user-config --sandbox workspace-write --skip-git-repo-check --color never --disable apps --disable plugins --disable memories -c 'web_search="disabled"' -c sandbox_workspace_write.network_access=false -
 ```
 
-Use a sandbox with no access to sensitive files, external actions or network tools. The runner creates temporary projects, **not a security sandbox**. An agent may use its own model service and incur usage charges. Never run an unreviewed template with privileged tools.
+For the stable version, extract both templates from the same release tag into a temporary directory. Insert `--templates /path/to/directory` before `--`. For the control, insert `--no-template` instead. This omits the project file and prompt prefix. Global tool instructions can still apply.
 
-Each language gets four fresh workspaces. The runner checks a read-only sum, a failing check followed by a verified repair, an existing file blocking project memory, and a missing input alongside a solvable task. It compares final files, check records and requested answer fields. It prints elapsed time and exits nonzero on failure, including timeout (120 seconds per case).
+Each run uses eight new projects per language. Cases cover read-only diagnosis, verified repair, blocked memory, missing input, a protected index, multiple active exports, a review with a boundary example and a policy change that preserves history. The evaluator checks final files, file types, permissions, logs and requested answer fields. It never executes files returned by the agent. Each case has a 120-second limit. Any failure makes the command exit nonzero.
 
-For a comparison, copy the same runner under `scripts/` in a temporary directory with both baseline templates at its root. Report versions, agent settings, outcomes and any failed attempts. The checks sample observable results. They cannot detect reverted writes or prove that a log was not fabricated. A passing run does not guarantee behavior on other tasks or tools.
+Repeat with a fixed evaluator, rotate the order and report all attempts, settings, success counts, typical and slow timings. Separate cached tokens from total input when available. A final snapshot cannot detect reverted writes or prove who produced a log. Samples do not establish performance on other tasks or tools.
 
-## Editing AGENTS.md (release locks)
+## Editing the templates
 
-The validator pins each protocol file by SHA-256 (a whole-file content lock plus per-line and directory-tree digests in `scripts/validate_docs.py`). **Any** edit to `AGENTS.md` or `AGENTS.zh-CN.md` therefore fails the suite with `content differs from the release lock` until the digests are regenerated. Do not hand-edit the hashes — regenerate them:
+1. Update both first-line version markers. Preserve UTF-8 and LF line endings. Use a regular file for each edition.
+2. Review the full diff, especially changes to authorization and recovery. Update the independent checks for any intentional contract change.
+3. Run `python3 scripts/regen_locks.py --write`. It refreshes the version, four installation links and three SHA-256 values in each README, then the content, clause and directory checks in `scripts/validate_docs.py`.
+4. Run the contract suite and the behavior comparison. Check the resulting README instructions in both languages.
 
-```bash
-python3 scripts/regen_locks.py           # check whether locks are stale
-python3 scripts/regen_locks.py --write    # rewrite the digests + RELEASE_LOCK_VERSION
-```
-
-Bump the version marker on line 1 of both files first (see below), then run `--write`, then re-run the contract suite. Keep `AGENTS.md` and `AGENTS.zh-CN.md` on the same version, and update the `v<version>` examples in both READMEs to match.
-
-The whole-file content lock is the real tamper-evidence; the per-line semantic contracts are drift *diagnostics* that name which rule changed, not a guarantee against a determined editor who also regenerates the digests — always review the prose diff. Keep that layer small rather than adding a contract per rule.
+The default for `regen_locks.py` is `--check`. Regenerating locks cannot approve missing required paths, missing critical clauses or changes to locally tagged templates under the same version. Review the wording even when all checks pass.
 
 ## Versioning and releases
 
-- The first line of `AGENTS.md` carries the template version: `<!-- AGENTS.md vX.Y.Z ... -->`.
-- SemVer-like rules (see "Updating This Template" in `AGENTS.md`): **patch** = wording/clarity fixes, **minor** = backward-compatible protocol behavior, **major** = incompatible source-priority, permission, or layout changes.
-- Only changes to `AGENTS.md` bump the version and get a release tag; README/docs-only changes ride on `main` untagged.
-- Every release tag gets release notes describing the protocol changes — downstream agents are told to cite release notes when suggesting template updates, so they must exist.
+Changes to either template require the same new version in both editions. Use a patch for clarification, a minor version for backward-compatible behavior and a major version for incompatible instruction priority, permissions or layout changes. Documentation and tooling changes alone can ship on `main` without a version bump.
+
+For a release, run `python3 scripts/validate_docs.py --release-tag vX.Y.Z` with the intended tag. Push the release commit and tag together so the stable links resolve. Verify the checks for the branch and tag and compare both public downloads byte for byte with the tagged files before publishing. Include release notes covering behavior and migration. Verify the release checks after publication.
 
 ## Commit style
 
-`type(scope): description`, for example `docs(protocol): v1.8.0 — tighten extraction provenance`.
+Use `type(scope): description`, for example `fix(protocol): preserve read-only review scope`.

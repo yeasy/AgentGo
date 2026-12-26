@@ -19,8 +19,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Validate protocol and documentation contracts
-        run: python3 -m unittest discover -s tests -p 'test_*.py' -v
+        run: |
+          python3 scripts/validate_docs.py
+          python3 scripts/regen_locks.py --check
+          command -v pwsh
+          python3 -m unittest discover -s tests -p 'test_*.py' -v
 
   links:
     name: link check
@@ -59,13 +64,7 @@ jobs:
           persist-credentials: false
       - name: Match release tag to the validated protocol
         shell: bash
-        run: |
-          python3 scripts/validate_docs.py
-          template_tag="v$(sed -nE '1s/^<!-- AGENTS\.md v([^ ]+) \|.*/\1/p' AGENTS.md)"
-          if [[ "$RELEASE_TAG" != "$template_tag" ]]; then
-            echo "Release tag $RELEASE_TAG does not match template tag $template_tag" >&2
-            exit 1
-          fi
+        run: python3 scripts/validate_docs.py --release-tag "$RELEASE_TAG"
       - name: Verify public stable downloads
         shell: bash
         run: |

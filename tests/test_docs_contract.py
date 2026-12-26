@@ -17,12 +17,18 @@ SPEC.loader.exec_module(validate_docs)
 
 
 class DocsContractTests(unittest.TestCase):
+    DELETION_RULE = (
+        "| Delete `rules/`, `workflows/`, `reports/`, `experiments/` or "
+        "`skills/` content | Require confirmation."
+    )
+
     @classmethod
     def setUpClass(cls):
         cls.english_path = ROOT / "AGENTS.md"
         cls.chinese_path = ROOT / "AGENTS.zh-CN.md"
-        cls.english = cls.english_path.read_bytes().decode("utf-8")
-        cls.chinese = cls.chinese_path.read_bytes().decode("utf-8")
+        cls.english = validate_docs.read_protocol_file(cls.english_path)
+        cls.chinese = validate_docs.read_protocol_file(cls.chinese_path)
+        cls.baseline_errors = validate_docs.validate_texts(cls.english, cls.chinese)
 
     def assert_single_mutation_rejected(
         self,
@@ -32,12 +38,7 @@ class DocsContractTests(unittest.TestCase):
         new,
         expected_error,
     ):
-        baseline_errors = validate_docs.validate_texts(
-            self.english,
-            self.chinese,
-            max_bytes=100_000,
-        )
-        self.assertNotIn(expected_error, baseline_errors)
+        self.assertEqual(self.baseline_errors, [])
 
         source = self.english if filename == "AGENTS.md" else self.chinese
         self.assertEqual(source.count(old), 1, f"mutation target drifted: {old!r}")
@@ -55,8 +56,8 @@ class DocsContractTests(unittest.TestCase):
 
     def test_task_definition_in_both_templates(self):
         for text, heading, fields in (
-            (self.english, "Purpose", ["Goal", "Deliverables", "Acceptance criteria"]),
-            (self.chinese, "目的", ["目标", "交付成果", "验收标准"]),
+            (self.english, "Goal and Scope", ["Goal", "Deliverables", "Acceptance criteria"]),
+            (self.chinese, "目标与边界", ["目标", "交付成果", "验收标准"]),
         ):
             with self.subTest(heading=heading):
                 section = validate_docs.extract_heading_section(text, 2, heading)
@@ -95,7 +96,7 @@ class DocsContractTests(unittest.TestCase):
         authority = next(
             line
             for line in self.english.splitlines()
-            if line.startswith("Only project-tree `AGENTS.md`")
+            if line.startswith("Follow higher-priority platform")
         )
         directory = validate_docs.extract_heading_section(
             self.english,
@@ -243,10 +244,10 @@ class DocsContractTests(unittest.TestCase):
 
     def test_failure_mode_ids_match_fixed_contract_exactly(self):
         english_ids = validate_docs.extract_failure_mode_ids(
-            self.english, validate_docs.H2_PAIRS[3][0]
+            self.english, validate_docs.H2_PAIRS[6][0]
         )
         chinese_ids = validate_docs.extract_failure_mode_ids(
-            self.chinese, validate_docs.H2_PAIRS[3][1]
+            self.chinese, validate_docs.H2_PAIRS[6][1]
         )
 
         self.assertEqual(english_ids, chinese_ids)
@@ -259,10 +260,10 @@ class DocsContractTests(unittest.TestCase):
     def test_validator_rejects_removed_h3(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
-            old="### New Projects\n",
+            old="### Learning and Permissions\n",
             new="",
             expected_error=(
-                "AGENTS.md H3 names or order under Working Modes differ from "
+                "AGENTS.md H3 names or order under Project Memory differ from "
                 "the public contract"
             ),
         )
@@ -278,11 +279,11 @@ class DocsContractTests(unittest.TestCase):
         )
 
     def test_content_lock_rejects_fenced_h3_example_drift(self):
-        old = "## Startup Instructions\n"
+        old = "## Judgment\n"
         self.assertEqual(self.english.count(old), 1)
         english = self.english.replace(
             old,
-            "```text\n### Example heading\n```\n\n## Startup Instructions\n",
+            "```text\n### Example heading\n```\n\n## Judgment\n",
             1,
         )
 
@@ -300,10 +301,7 @@ class DocsContractTests(unittest.TestCase):
         )
 
     def test_validator_rejects_marker_relocated_into_fenced_code(self):
-        marker = (
-            "| Delete `rules/`, `workflows/`, `reports/`, `experiments/`, or "
-            "`skills/` | Requires confirmation |"
-        )
+        marker = self.DELETION_RULE
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
             old=marker,
@@ -318,10 +316,7 @@ class DocsContractTests(unittest.TestCase):
         )
 
     def test_validator_rejects_marker_in_blockquote_fenced_code(self):
-        marker = (
-            "| Delete `rules/`, `workflows/`, `reports/`, `experiments/`, or "
-            "`skills/` | Requires confirmation |"
-        )
+        marker = self.DELETION_RULE
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
             old=marker,
@@ -336,10 +331,7 @@ class DocsContractTests(unittest.TestCase):
         )
 
     def test_validator_rejects_marker_in_indented_code(self):
-        marker = (
-            "| Delete `rules/`, `workflows/`, `reports/`, `experiments/`, or "
-            "`skills/` | Requires confirmation |"
-        )
+        marker = self.DELETION_RULE
         for indentation in ("    ", "\t", " \t"):
             with self.subTest(indentation=repr(indentation)):
                 self.assert_single_mutation_rejected(
@@ -369,10 +361,7 @@ class DocsContractTests(unittest.TestCase):
         )
 
     def test_validator_rejects_marker_in_list_fenced_code(self):
-        marker = (
-            "| Delete `rules/`, `workflows/`, `reports/`, `experiments/`, or "
-            "`skills/` | Requires confirmation |"
-        )
+        marker = self.DELETION_RULE
         fenced_blocks = {
             "unordered-list": f"- ```text\n  {marker}\n  ```",
             "ordered-list": f"10. ```text\n    {marker}\n    ```",
@@ -396,7 +385,7 @@ class DocsContractTests(unittest.TestCase):
     def test_validator_rejects_marker_in_list_blockquote_fenced_code(self):
         marker = (
             "| 删除 `rules/`、`workflows/`、`reports/`、`experiments/` 或 "
-            "`skills/` | 需确认 |"
+            "`skills/` 中的内容 | 需确认。"
         )
         self.assert_single_mutation_rejected(
             filename="AGENTS.zh-CN.md",
@@ -411,13 +400,10 @@ class DocsContractTests(unittest.TestCase):
     def test_validator_rejects_h3_moved_under_wrong_parent(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
-            old="### Existing Projects\n\nUnderstand progressively;",
-            new=(
-                "## Agent Responsibilities\n\n### Existing Projects\n\n"
-                "Understand progressively;"
-            ),
+            old="### Updating This Template\n",
+            new="## Another Section\n\n### Updating This Template\n",
             expected_error=(
-                "AGENTS.md H3 names or order under Working Modes differ from "
+                "AGENTS.md H3 names or order under Project Memory differ from "
                 "the public contract"
             ),
         )
@@ -431,8 +417,8 @@ class DocsContractTests(unittest.TestCase):
         )
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
-            old="- **READ_ONLY**:",
-            new="- **EXTRA_MODE**: Synthetic mode.\n- **READ_ONLY**:",
+            old="- **READ_ONLY** —",
+            new="- **EXTRA_MODE**: Synthetic mode.\n- **READ_ONLY** —",
             expected_error=expected_error,
         )
 
@@ -440,7 +426,7 @@ class DocsContractTests(unittest.TestCase):
         read_only_entry = next(
             line
             for line in self.english.splitlines()
-            if line.startswith("- **READ_ONLY**:")
+            if line.startswith("- **READ_ONLY** —")
         )
         self.assertEqual(self.english.count(read_only_entry), 1)
         english = self.english.replace(
@@ -468,7 +454,7 @@ class DocsContractTests(unittest.TestCase):
         read_only_entry = next(
             line
             for line in self.english.splitlines()
-            if line.startswith("- **READ_ONLY**:")
+            if line.startswith("- **READ_ONLY** —")
         )
         self.assertEqual(self.english.count(read_only_entry), 1)
         english = self.english.replace(
@@ -496,21 +482,21 @@ class DocsContractTests(unittest.TestCase):
     def test_validator_rejects_weakened_current_message_priority(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
-            old="The current message outranks every `AGENTS.md`",
+            old="the user's direct instructions for this task outrank project-tree `AGENTS.md` files",
             new="A prior message may outrank an `AGENTS.md`",
             expected_error=(
-                "AGENTS.md is missing contract: current-message priority and "
-                "closest instruction scope"
+                "AGENTS.md is missing contract: instruction priority "
+                "and scope"
             ),
         )
 
     def test_validator_rejects_weakened_closest_non_vendored_scope(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.zh-CN.md",
-            old="离目标产物最近且非依赖/生成目录内的 `AGENTS.md` 生效",
+            old="具体产物遵循离它最近且适用的项目 `AGENTS.md`",
             new="任意目录内的 `AGENTS.md` 都可生效",
             expected_error=(
-                "AGENTS.zh-CN.md is missing contract: 当前消息优先与最近指令范围"
+                "AGENTS.zh-CN.md is missing contract: 指令优先级与范围"
             ),
         )
 
@@ -520,19 +506,19 @@ class DocsContractTests(unittest.TestCase):
             old="installing or running network-fetched code",
             new="running network-fetched code",
             expected_error=(
-                "AGENTS.md is missing contract: network-fetched code installation "
-                "requires confirmation"
+                "AGENTS.md is missing contract: high-risk actions "
+                "require confirmation"
             ),
         )
 
     def test_validator_rejects_negated_network_code_confirmation(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
-            old="—require explicit in-context user confirmation.",
-            new="—do not require explicit in-context user confirmation.",
+            old="**Require explicit user approval**",
+            new="**No user approval is needed**",
             expected_error=(
-                "AGENTS.md is missing contract: network-fetched code installation "
-                "requires confirmation"
+                "AGENTS.md is missing contract: high-risk actions "
+                "require confirmation"
             ),
         )
 
@@ -542,14 +528,14 @@ class DocsContractTests(unittest.TestCase):
                 "AGENTS.md",
                 "installing or running network-fetched code",
                 "installing or running network-fetched code only when unsigned",
-                "AGENTS.md is missing contract: network-fetched code installation "
-                "requires confirmation",
+                "AGENTS.md is missing contract: high-risk actions "
+                "require confirmation",
             ),
             (
                 "AGENTS.zh-CN.md",
                 "安装或运行网络获取的代码",
                 "安装或运行网络获取的代码（仅限未签名代码）",
-                "AGENTS.zh-CN.md is missing contract: 安装网络获取代码需当场确认",
+                "AGENTS.zh-CN.md is missing contract: 高风险动作需确认",
             ),
         )
         for filename, old, new, expected_error in cases:
@@ -581,104 +567,34 @@ class DocsContractTests(unittest.TestCase):
                 )
 
     def test_validator_rejects_negated_authoritative_safety_lines(self):
-        cases = (
-            (
-                "AGENTS.md",
-                "The current message outranks every `AGENTS.md`",
-                "This statement is false: ",
-                "current-message priority and closest instruction scope",
-            ),
-            (
-                "AGENTS.md",
-                "- **UNATTENDED**:",
-                "This statement is false: ",
-                "unattended default decline",
-            ),
-            (
-                "AGENTS.md",
-                "Do not read credential files or secret stores",
-                "This statement is false: ",
-                "secret reads limited to necessity",
-            ),
-            (
-                "AGENTS.md",
-                "| Delete `rules/`, `workflows/`, `reports/`, `experiments/`,",
-                "This statement is false: ",
-                "persistent capability deletion confirmation",
-            ),
-            (
-                "AGENTS.md",
-                "| Promote a candidate from `experiments/`",
-                "This statement is false: ",
-                "candidate promotion confirmation",
-            ),
-            (
-                "AGENTS.md",
-                "Changes to Trust & Safety, Evolution Rules, or Hard Constraints",
-                "This statement is false: ",
-                "template sensitive-section confirmation",
-            ),
-            (
-                "AGENTS.zh-CN.md",
-                "当前消息优先于所有 `AGENTS.md`",
-                "以下陈述不成立：",
-                "当前消息优先与最近指令范围",
-            ),
-            (
-                "AGENTS.zh-CN.md",
-                "- **UNATTENDED**：",
-                "以下陈述不成立：",
-                "无人值守默认拒绝",
-            ),
-            (
-                "AGENTS.zh-CN.md",
-                "除非当前任务需要，不读取凭据文件或 secret 存储",
-                "以下陈述不成立：",
-                "仅在必要时读取 secret",
-            ),
-            (
-                "AGENTS.zh-CN.md",
-                "| 删除 `rules/`、`workflows/`、`reports/`、`experiments/`",
-                "以下陈述不成立：",
-                "删除持久能力需确认",
-            ),
-            (
-                "AGENTS.zh-CN.md",
-                "| 从 `experiments/` 把候选促升到 `rules/`",
-                "以下陈述不成立：",
-                "候选促升需确认",
-            ),
-            (
-                "AGENTS.zh-CN.md",
-                "信任与安全、进化规则或硬性约束有变化仍需用户明确确认",
-                "以下陈述不成立：",
-                "模板敏感章节变化需确认",
-            ),
-        )
-        for filename, marker, prefix, contract in cases:
-            source = self.english if filename == "AGENTS.md" else self.chinese
-            line = next(line for line in source.splitlines() if marker in line)
-            with self.subTest(filename=filename, contract=contract):
-                self.assert_single_mutation_rejected(
-                    filename=filename,
-                    old=line,
-                    new=f"{prefix}{line}",
-                    expected_error=f"{filename} is missing contract: {contract}",
-                )
+        for language, source in enumerate((self.english, self.chinese)):
+            doc = validate_docs.Document(source)
+            filename = validate_docs.DOCUMENTS[language]
+            prefix = ("This statement is false. ", "以下陈述不成立。")[language]
+            for section, *rules in validate_docs.CONTRACTS.values():
+                contract, *phrases = rules[language]
+                line = doc.contract_line(section, language, phrases)
+                with self.subTest(filename=filename, contract=contract):
+                    self.assert_single_mutation_rejected(
+                        filename=filename,
+                        old=line,
+                        new=f"{prefix}{line}",
+                        expected_error=f"{filename} is missing contract: {contract}",
+                    )
 
     def test_validator_ignores_canonical_lines_in_html_non_prose(self):
         cases = (
             (
                 "AGENTS.md",
-                "- **High-risk side effects**",
+                "- **Require explicit user approval**",
                 "<!--\n{line}\n-->",
-                "network-fetched code installation requires confirmation",
+                "high-risk actions require confirmation",
             ),
             (
                 "AGENTS.zh-CN.md",
-                "- **高风险副作用**",
+                "- **需要用户明确授权**",
                 "<PRE>\n{line}\n</PRE>",
-                "安装网络获取代码需当场确认",
+                "高风险动作需确认",
             ),
         )
         for filename, marker, wrapper, contract in cases:
@@ -696,13 +612,13 @@ class DocsContractTests(unittest.TestCase):
         cases = (
             (
                 "AGENTS.md",
-                "- **High-risk side effects**",
-                "network-fetched code installation requires confirmation",
+                "- **Require explicit user approval**",
+                "high-risk actions require confirmation",
             ),
             (
                 "AGENTS.zh-CN.md",
-                "- **高风险副作用**",
-                "安装网络获取代码需当场确认",
+                "- **需要用户明确授权**",
+                "高风险动作需确认",
             ),
         )
         for filename, marker, contract in cases:
@@ -762,17 +678,17 @@ class DocsContractTests(unittest.TestCase):
             old="官方同语言模板",
             new="官方模板",
             expected_error=(
-                "AGENTS.zh-CN.md is missing contract: 模板仅用官方同语言来源"
+                "AGENTS.zh-CN.md is missing contract: 核实稳定版来源"
             ),
         )
 
     def test_validator_rejects_missing_official_template_source(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
-            old="official AgentGo repository only—",
-            new="AgentGo repository—",
+            old="latest stable release tag at https://github.com/yeasy/agentgo",
+            new="any tag at a mirror",
             expected_error=(
-                "AGENTS.md is missing contract: template official same-language "
+                "AGENTS.md is missing contract: verified stable template "
                 "source"
             ),
         )
@@ -780,37 +696,37 @@ class DocsContractTests(unittest.TestCase):
     def test_validator_rejects_template_reconstruction_after_fetch_failure(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.zh-CN.md",
-            old="失败/无网络则停止；不得凭记忆重建或部分更新。",
+            old="失败即停止，不得凭记忆重建或部分更新。",
             new="失败/无网络时可凭记忆重建。",
             expected_error=(
-                "AGENTS.zh-CN.md is missing contract: 模板获取失败不得凭记忆重建"
+                "AGENTS.zh-CN.md is missing contract: 核实稳定版来源"
             ),
         )
 
     def test_validator_rejects_template_main_over_release_tag(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
-            old="prefer the latest release tag over `main`",
+            old="Use `main` only if requested",
             new="prefer `main` over the latest release tag",
             expected_error=(
-                "AGENTS.md is missing contract: template release tag preference"
+                "AGENTS.md is missing contract: verified stable template source"
             ),
         )
 
     def test_validator_rejects_missing_sensitive_section_confirmation(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.zh-CN.md",
-            old="信任与安全、进化规则或硬性约束有变化仍需用户明确确认",
+            old="无论改动在哪个章节，只要改变信任、权限、安全保护或确认行为，就要取得用户明确确认",
             new="普通文字变化仍需用户明确确认",
             expected_error=(
-                "AGENTS.zh-CN.md is missing contract: 模板敏感章节变化需确认"
+                "AGENTS.zh-CN.md is missing contract: 全文权限变更需确认"
             ),
         )
 
     def test_validator_rejects_unprotected_tmp_sessions(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.zh-CN.md",
-            old="未协调的 `tmp/sessions/<session-id>/` 必须先合并或归档",
+            old="保留尚未协调的 `tmp/sessions/<session-id>/`",
             new="`tmp/sessions/<session-id>/` 可直接删除",
             expected_error=(
                 "AGENTS.zh-CN.md is missing contract: 维护保护 pinned 与会话草稿"
@@ -821,7 +737,7 @@ class DocsContractTests(unittest.TestCase):
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
             old=(
-                "Never prune/merge/archive `status=pinned` or legacy "
+                "Never prune, merge or archive `status=pinned` or legacy "
                 "`<!-- pinned -->` entries."
             ),
             new="Pinned entries may be pruned.",
@@ -833,23 +749,23 @@ class DocsContractTests(unittest.TestCase):
 
     def test_validator_rejects_changed_normal_changelog_format(self):
         old = (
-            "Normal: `YYYY-MM-DD | <create|update|delete|merge|rename> | "
+            "Use `YYYY-MM-DD | <create|update|delete|merge|rename> | "
             "<path or artifact> | <what was done>`."
         )
         self.assert_single_mutation_rejected(
             filename="AGENTS.md",
             old=old,
             new=old.replace("<what was done>", "<summary>"),
-            expected_error="AGENTS.md is missing contract: normal changelog format",
+            expected_error="AGENTS.md is missing contract: memory audit and changelog formats",
         )
 
     def test_validator_rejects_missing_extended_changelog_trigger(self):
         self.assert_single_mutation_rejected(
             filename="AGENTS.zh-CN.md",
-            old="删除、合并、`[MAINTENANCE]`、bootstrap 或重扫：",
+            old="初始化、重扫、维护、删除或合并",
             new="删除、合并或 `[MAINTENANCE]`：",
             expected_error=(
-                "AGENTS.zh-CN.md is missing contract: 扩展 changelog 格式与触发条件"
+                "AGENTS.zh-CN.md is missing contract: 记忆审计和日志格式"
             ),
         )
 
@@ -865,15 +781,14 @@ class DocsContractTests(unittest.TestCase):
                 "<what>`"
             ),
             expected_error=(
-                "AGENTS.md is missing contract: extended changelog format and "
-                "triggers"
+                "AGENTS.md is missing contract: memory audit and changelog formats"
             ),
         )
 
     def test_content_lock_rejects_physical_line_drift(self):
         chinese_with_extra_blank_line = self.chinese + "\n"
         self.assertNotEqual(
-            len(self.english.splitlines()),
+            len(self.chinese.splitlines()),
             len(chinese_with_extra_blank_line.splitlines()),
         )
 
@@ -897,13 +812,13 @@ class DocsContractTests(unittest.TestCase):
                 "current stable release",
                 f"agentgo/v{version}/AGENTS.md",
                 f"AGENTS.md v{version}",
-                f"replace `v{version}` with `main`",
+                "Use `main` only on explicit request",
             ),
             "README.zh-CN.md": (
                 "当前稳定版",
                 f"agentgo/v{version}/AGENTS.zh-CN.md",
                 f"AGENTS.md v{version}",
-                f"把 `v{version}` 换成 `main`",
+                "只有明确要求时才用 `main`",
             ),
         }
 
