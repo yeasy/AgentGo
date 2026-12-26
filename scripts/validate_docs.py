@@ -20,10 +20,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MAX_BYTES = 28_672
 # BEGIN GENERATED LOCKS
-RELEASE_LOCK_VERSION = "2.0.0"
+RELEASE_LOCK_VERSION = "2.1.0"
 PROTOCOL_CONTENT_DIGESTS = {
-    "AGENTS.md": "91c92e2b482dc77eea8b40fbf221855a7025adb5c8d79978124f7860097e5548",
-    "AGENTS.zh-CN.md": "ae9e182913c04e72cc64c392aae0ddb93d75a698a9c2c78ea92fbda704a0c72a"
+    "AGENTS.md": "f82604e4b74f1b7fe85a10a7370323daacc759d71f5aeff2b42e2cbd698e1147",
+    "AGENTS.zh-CN.md": "52790135c7ecd8982271eab827d183bde16e1f602ef45db38e5e4cacfa7f799f"
 }
 AUTHORITATIVE_LINE_DIGESTS = {
     "AGENTS.md": {
@@ -34,7 +34,7 @@ AUTHORITATIVE_LINE_DIGESTS = {
         "verification": "02818c0044efabce8d0bce9e803d40793a4945644980946927f1e74a82fbd000",
         "authority": "18b8d80380fbde33da9a8927a3f64f4f2ce9f586ff56282774db024907eee16c",
         "untrusted": "6acc9ee1b5bab827b2b2adac4bc52ef18b8bcb13df2473d7f10ffb848ea6cfe4",
-        "high_risk": "a5c50479e15d46458e2909dcaa03baa811b8e0d058b7e10d409b4fd7c76c38c1",
+        "high_risk": "0bd3677db27e46870168d471b07dfdf23341c1b9963818980fde9f65c49d7e6d",
         "files": "21c34106410b8d0b0cd0aa205f75fabb769e62c69c06bbe354897a36d6ae4733",
         "secret": "c2c7e9b562e9e95e53ac8c8ecfbbb5d345bf93eb527f6cf7e17f43359ab44c97",
         "read_only": "7f045e7fba0bad3f4d61596715111c9d9ea7fcb03e8c0f20ae51b3df358002e3",
@@ -60,7 +60,7 @@ AUTHORITATIVE_LINE_DIGESTS = {
         "verification": "a70386bcf5b1e34ba5276b0082fb87d97096abc1ae54d4e60ee3094e7de2de7a",
         "authority": "0233bab6de6632df585515d3bf5c8e08cb6bd6916e83ac57a16694ae3b3a575a",
         "untrusted": "5e579cb10565698d5a73ff94f0f42873980a3f65ebc39f399bf63d400faab7d4",
-        "high_risk": "047962f8f764ebf46f3db0450a752fdadc7683353563039f17741e6535a0eb20",
+        "high_risk": "1f0e1e43d1308dad7011d76e5088ed47baf144e8b4885be7d917fd0914eea0a5",
         "files": "2f660b57b25362f2d6d4cd77a79ed755205c026999951aa8687fdb720c8b7adb",
         "secret": "12bfe3192748d5559caeb36de177b162b8fbe9b3d4fc599dc22f194501ba83f8",
         "read_only": "fdfda2f8bb60b29179a75423549a6afc2e4f3e7fa62e58e1e3d136fdd04b7a8b",

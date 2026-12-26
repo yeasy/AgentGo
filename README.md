@@ -12,11 +12,11 @@
 
 ## Getting Started
 
-Paste this request into your agent from the project root. It installs the current stable release (`v2.0.0`), checks the file's SHA-256 digest and preserves any existing `AGENTS.md`.
+Paste this request into your agent from the project root. It installs the current stable release (`v2.1.0`), checks the file's SHA-256 digest and preserves any existing `AGENTS.md`.
 
 ```text
-Download https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.md to a temporary file.
-Verify SHA-256 91c92e2b482dc77eea8b40fbf221855a7025adb5c8d79978124f7860097e5548.
+Download https://raw.githubusercontent.com/yeasy/agentgo/v2.1.0/AGENTS.md to a temporary file.
+Verify SHA-256 f82604e4b74f1b7fe85a10a7370323daacc759d71f5aeff2b42e2cbd698e1147.
 If download or verification fails, discard this download and stop.
 Only if ./AGENTS.md is absent, install without overwriting, verify the result, initialize the project and report memory access.
 Preserve existing files and links.
@@ -37,13 +37,13 @@ Use `curl`, `link` and either `sha256sum` or `shasum` on a filesystem that suppo
 (
     candidate=$(mktemp ./AGENTS.md.XXXXXX) || exit 1
     trap 'rm -f "$candidate"' EXIT
-    curl -fsSL --proto '=https' https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.md -o "$candidate" || exit 1
+    curl -fsSL --proto '=https' https://raw.githubusercontent.com/yeasy/agentgo/v2.1.0/AGENTS.md -o "$candidate" || exit 1
     if command -v sha256sum >/dev/null; then
         checksum=(sha256sum)
     else
         checksum=(shasum -a 256)
     fi
-    printf '%s  %s\n' 91c92e2b482dc77eea8b40fbf221855a7025adb5c8d79978124f7860097e5548 "$candidate" | "${checksum[@]}" -c - || exit 1
+    printf '%s  %s\n' f82604e4b74f1b7fe85a10a7370323daacc759d71f5aeff2b42e2cbd698e1147 "$candidate" | "${checksum[@]}" -c - || exit 1
     if [ -L AGENTS.md ] || { [ -e AGENTS.md ] && [ ! -f AGENTS.md ]; }; then
         echo 'AGENTS.md is a link or special file. Inspect it manually.' >&2
         exit 1
@@ -68,10 +68,10 @@ Use `curl`, `link` and either `sha256sum` or `shasum` on a filesystem that suppo
 & {
     $ErrorActionPreference = 'Stop'
     $target = Join-Path $PWD 'AGENTS.md'
-    $sha = '91c92e2b482dc77eea8b40fbf221855a7025adb5c8d79978124f7860097e5548'
+    $sha = 'f82604e4b74f1b7fe85a10a7370323daacc759d71f5aeff2b42e2cbd698e1147'
     $candidate = (New-Item -ItemType File -Path "AGENTS.md.$([IO.Path]::GetRandomFileName())").FullName
     try {
-        Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.md' -OutFile $candidate
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/yeasy/agentgo/v2.1.0/AGENTS.md' -OutFile $candidate
         if ((Get-FileHash -LiteralPath $candidate).Hash -ne $sha) { throw 'SHA-256 mismatch' }
         $old = Get-ChildItem -LiteralPath . -Force -Filter AGENTS.md
         if (!$old) {
@@ -109,7 +109,7 @@ If the file isn't loaded or project memory is read-only, check your tool under [
 
 ## What It Solves
 
-Describe the outcome you want. The [AgentGo protocol](https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.md) guides the agent from your request to a verified result. Ask for a diagnosis or review and it reports findings without changing your project. Ask for a fix and it checks the cause, repairs affected paths and tests the result. Pushing, publishing and deploying require explicit authorization.
+Describe the outcome you want. The [AgentGo protocol](https://raw.githubusercontent.com/yeasy/agentgo/v2.1.0/AGENTS.md) guides the agent from your request to a verified result. Ask for a diagnosis or review and it reports findings without changing your project. Ask for a fix and it checks the cause, repairs affected paths and tests the result. Pushing, publishing and deploying require explicit authorization.
 
 Install one `AGENTS.md` in the project root. With permission and write access, the agent can keep reusable project knowledge in `.agents/`. If the tool blocks writes there, the agent tells you what it couldn't save and continues the authorized work.
 
@@ -309,7 +309,7 @@ This keeps memory, logs, scratch, reports, experiments, archives and a linked `.
 <details>
 <summary><strong>How do I update AGENTS.md later?</strong></summary>
 
-Check the first line, for example `AGENTS.md v2.0.0`. Pin the [latest stable release](https://github.com/yeasy/agentgo/releases/latest), then follow the installation steps in that tag’s README for the installed language. Verify the version and digest. Review the full diff and install that same candidate, preserving your edits and `.agents/`. Use `main` only on explicit request.
+Check the first line, for example `AGENTS.md v2.1.0`. Pin the [latest stable release](https://github.com/yeasy/agentgo/releases/latest), then follow the installation steps in that tag’s README for the installed language. Verify the version and digest. Review the full diff and install that same candidate, preserving your edits and `.agents/`. Use `main` only on explicit request.
 
 Replacement requires your explicit request. Any change to trust, permissions, safeguards or approval behavior anywhere in the file needs your explicit confirmation, as does overwriting local edits. After updating, verify the installed result, synchronize any manual copies and restart the agent.
 

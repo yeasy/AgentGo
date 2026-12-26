@@ -12,11 +12,11 @@
 
 ## 快速开始
 
-在项目根目录把以下请求发给 Agent。它会安装当前稳定版（`v2.0.0`），校验 SHA-256 摘要，保留已有的 `AGENTS.md`。
+在项目根目录把以下请求发给 Agent。它会安装当前稳定版（`v2.1.0`），校验 SHA-256 摘要，保留已有的 `AGENTS.md`。
 
 ```text
-下载 https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.zh-CN.md 到临时文件。
-核对 SHA-256 摘要 ae9e182913c04e72cc64c392aae0ddb93d75a698a9c2c78ea92fbda704a0c72a。
+下载 https://raw.githubusercontent.com/yeasy/agentgo/v2.1.0/AGENTS.zh-CN.md 到临时文件。
+核对 SHA-256 摘要 52790135c7ecd8982271eab827d183bde16e1f602ef45db38e5e4cacfa7f799f。
 下载或校验失败时，删除本次下载并停止安装。
 仅当 ./AGENTS.md 不存在时，以禁止覆盖的方式安装，核验结果，初始化项目并说明记忆读写权限。
 保留已有文件和符号链接。
@@ -37,13 +37,13 @@
 (
     candidate=$(mktemp ./AGENTS.md.XXXXXX) || exit 1
     trap 'rm -f "$candidate"' EXIT
-    curl -fsSL --proto '=https' https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.zh-CN.md -o "$candidate" || exit 1
+    curl -fsSL --proto '=https' https://raw.githubusercontent.com/yeasy/agentgo/v2.1.0/AGENTS.zh-CN.md -o "$candidate" || exit 1
     if command -v sha256sum >/dev/null; then
         checksum=(sha256sum)
     else
         checksum=(shasum -a 256)
     fi
-    printf '%s  %s\n' ae9e182913c04e72cc64c392aae0ddb93d75a698a9c2c78ea92fbda704a0c72a "$candidate" | "${checksum[@]}" -c - || exit 1
+    printf '%s  %s\n' 52790135c7ecd8982271eab827d183bde16e1f602ef45db38e5e4cacfa7f799f "$candidate" | "${checksum[@]}" -c - || exit 1
     if [ -L AGENTS.md ] || { [ -e AGENTS.md ] && [ ! -f AGENTS.md ]; }; then
         echo 'AGENTS.md 是链接或特殊文件，请手动检查。' >&2
         exit 1
@@ -68,10 +68,10 @@
 & {
     $ErrorActionPreference = 'Stop'
     $target = Join-Path $PWD 'AGENTS.md'
-    $sha = 'ae9e182913c04e72cc64c392aae0ddb93d75a698a9c2c78ea92fbda704a0c72a'
+    $sha = '52790135c7ecd8982271eab827d183bde16e1f602ef45db38e5e4cacfa7f799f'
     $candidate = (New-Item -ItemType File -Path "AGENTS.md.$([IO.Path]::GetRandomFileName())").FullName
     try {
-        Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.zh-CN.md' -OutFile $candidate
+        Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/yeasy/agentgo/v2.1.0/AGENTS.zh-CN.md' -OutFile $candidate
         if ((Get-FileHash -LiteralPath $candidate).Hash -ne $sha) { throw 'SHA-256 摘要不符' }
         $old = Get-ChildItem -LiteralPath . -Force -Filter AGENTS.md
         if (!$old) {
@@ -109,7 +109,7 @@
 
 ## 它解决什么问题
 
-说明你想达到的结果，[AgentGo 协议](https://raw.githubusercontent.com/yeasy/agentgo/v2.0.0/AGENTS.zh-CN.md) 会引导 Agent 明确交付成果并验收。要求诊断或审阅时，它给出结论和依据，保留项目原状。要求修复时，它查明原因、修复受影响的入口并验证结果。推送、发布和部署仍需明确授权。
+说明你想达到的结果，[AgentGo 协议](https://raw.githubusercontent.com/yeasy/agentgo/v2.1.0/AGENTS.zh-CN.md) 会引导 Agent 明确交付成果并验收。要求诊断或审阅时，它给出结论和依据，保留项目原状。要求修复时，它查明原因、修复受影响的入口并验证结果。推送、发布和部署仍需明确授权。
 
 只需在项目根目录安装一份 `AGENTS.md`。获得授权且目录可写时，Agent 会把可复用的项目知识保存在 `.agents/` 中。工具限制写入时，它会说明哪些内容未能保存，并继续已授权的工作。
 
@@ -309,7 +309,7 @@ AgentGo 已覆盖任务执行、结果验证和项目记忆。项目需要特定
 <details>
 <summary><strong>以后怎么更新 AGENTS.md？</strong></summary>
 
-先看首行版本号，例如 `AGENTS.md v2.0.0`。确定[最新稳定版](https://github.com/yeasy/agentgo/releases/latest)的标签，按该标签下与已装模板同语言的 README 中的安装步骤下载模板，核对版本和摘要。审阅完整差异，再使用同一份候选文件更新，保留本地修改和 `.agents/`。只有明确要求时才用 `main`。
+先看首行版本号，例如 `AGENTS.md v2.1.0`。确定[最新稳定版](https://github.com/yeasy/agentgo/releases/latest)的标签，按该标签下与已装模板同语言的 README 中的安装步骤下载模板，核对版本和摘要。审阅完整差异，再使用同一份候选文件更新，保留本地修改和 `.agents/`。只有明确要求时才用 `main`。
 
 Agent 只有在你明确要求时才能替换协议。无论改动出现在哪一节，涉及信任、权限、保护措施、确认条件或覆盖本地修改，都需要你明确确认。更新后核对安装结果，同步已有手工副本，再重启 Agent。
 
