@@ -5,7 +5,10 @@ inputs:
     description: JSON array of required GitHub Actions check names.
     required: true
   post-merge-workflows:
-    description: JSON array of workflow filenames to dispatch on the default branch after a merge.
+    description: >-
+      JSON array of active workflow filenames accepting workflow_dispatch without inputs.
+      Requires actions:write and checks:read. Re-run the failed job to reconcile missing runs
+      for the same GitHub Actions bot merge while it remains the default branch tip.
     default: '[]'
   dry-run:
     description: Evaluate pull requests without merging or dispatching.

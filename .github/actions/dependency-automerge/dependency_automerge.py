@@ -5,6 +5,7 @@ import re
 import subprocess
 import time
 from collections import Counter
+from textwrap import dedent
 from urllib.parse import quote, urlencode
 
 
@@ -180,12 +181,146 @@ def verify_workflow_patch(patch, updates, request):
     return found
 
 
-def validate_files(repo, base_sha, files, updates, head_branch, request):
+def source_at(repo, path, revision, request):
+    result = request(f"repos/{repo}/contents/{quote(path)}?ref={revision}")
+    if result.get("encoding") == "none" and SHA.fullmatch(result.get("sha", "")):
+        # The contents API omits inline data for files larger than 1 MiB.
+        result = request(f"repos/{repo}/git/blobs/{result['sha']}")
+    try:
+        raw = base64.b64decode(result["content"].replace("\n", ""), validate=True)
+        if not raw or len(raw) != result.get("size", len(raw)):
+            raise Hold("incomplete file contents")
+        return raw.decode()
+    except (AttributeError, KeyError, ValueError) as error:
+        raise Hold("unreadable file contents") from error
+
+
+def changed_fields(before, after):
+    if not isinstance(before, dict) or not isinstance(after, dict) or before.keys() != after.keys():
+        raise Hold("added or removed dependency fields require review")
+    for key, old in before.items():
+        if old != after[key]:
+            yield key, old, after[key]
+
+
+def npm_locked(before, after, legacy=False):
+    for path, old, new in changed_fields(before, after):
+        if not legacy and "node_modules/" not in path:
+            yield from npm_changes(old, new, False)  # Root or workspace manifest.
+            continue
+        name = path.rsplit("node_modules/", 1)[-1]
+        if legacy:
+            # v1 and v2 also store a nested graph of resolved packages.
+            old, new = old.copy(), new.copy()
+            yield from npm_locked(old.pop("dependencies", {}), new.pop("dependencies", {}), True)
+        if old == new:
+            continue
+        if old.get("link") or any(key not in {"version", "resolved", "integrity"}
+                                  for key, _, _ in changed_fields(old, new)):
+            raise Hold("package identity, metadata or source changed")
+        start, end = old["version"], new["version"]
+        if "resolved" in old:
+            url = old["resolved"]
+            suffix = f"-{start}.tgz"
+            if (not isinstance(url, str) or not url.startswith("https://") or not url.endswith(suffix)
+                    or new["resolved"] != url.removesuffix(suffix) + f"-{end}.tgz"):
+                raise Hold("package source must stay the same")
+        yield name, start, end, None
+
+
+def npm_changes(before, after, lock):
+    for field, old, new in changed_fields(before, after):
+        if lock and field in {"packages", "dependencies"}:
+            yield from npm_locked(old, new, field == "dependencies")
+        elif not lock and field in {"dependencies", "devDependencies", "peerDependencies",
+                                    "optionalDependencies"}:
+            for name, start, end in changed_fields(old, new):
+                prefix = re.match(r"[~^]?v?", start)[0]
+                if prefix != re.match(r"[~^]?v?", end)[0]:
+                    raise Hold("dependency range changes require review")
+                yield name, start[len(prefix):], end[len(prefix):], prefix.rstrip("v")
+        else:
+            raise Hold("only dependency version changes qualify")
+
+
+def npm_versions(changes):
+    # A declared lower bound can be older than the installed version. Only use
+    # an exact lock change from this package directory to establish that fact.
+    locked = {(name, old, new) for name, old, new, op in changes if op is None}
+    for name, old, new, op in changes:
+        if op:
+            floor = version(old)
+            width = 2 if op == "~" or floor[0] == 0 else 1
+            if op == "^" and floor[:2] == (0, 0):
+                width = 3
+            candidates = (version(start) for dep, start, end in locked if dep == name and end == new)
+            if any(floor <= resolved and floor[:width] == resolved[:width] for resolved in candidates):
+                continue
+        yield name, old, new
+
+
+def go_changes(before, after):
+    old, new = before.splitlines(), after.splitlines()
+    if len(old) != len(new):
+        raise Hold("added or removed Go requirements require review")
+    block = False
+    for a, b in zip(old, new):
+        if a == b:
+            if a.strip() in {"require (", ")"}:
+                block = a.strip() == "require ("
+            continue
+        pattern = ("" if block else r"require\s+") + r"(\S+)\s+v(\S+)(\s*// indirect)?"
+        x, y = (re.fullmatch(pattern, line.strip()) for line in (a, b))
+        if not x or not y or (x[1], x[3]) != (y[1], y[3]):
+            raise Hold("only Go require version changes qualify")
+        yield x[1], x[2], y[2]
+
+
+def validate_manifests(repo, base, head, files, updates, request):
+    expected = {(name, old.removeprefix("v"), new.removeprefix("v")) for name, old, new in updates}
+    found = set()
+    modules = {}
+    npm = {}
+    for row in sorted(files, key=lambda row: row["filename"].endswith("go.sum")):
+        path = row["filename"]
+        before, after = (source_at(repo, path, ref, request) for ref in (base, head))
+        name = path.rsplit("/", 1)[-1]
+        if name == "go.sum":
+            # A checksum alone cannot establish that a required version changed.
+            module = modules.get(path.removesuffix("go.sum") + "go.mod", ())
+            old, new = set(before.splitlines()), set(after.splitlines())
+            for changes, i in ((old - new, 1), (new - old, 2)):
+                allowed = {(item[0], f"v{item[i]}") for item in module}
+                for line in changes:
+                    fields = line.split()
+                    if (len(fields) != 3 or not re.fullmatch(r"h1:[A-Za-z0-9+/]+=*", fields[2]) or
+                            (fields[0], fields[1].removesuffix("/go.mod")) not in allowed):
+                        raise Hold("unrelated Go checksums require review")
+        elif name == "go.mod":
+            modules[path] = set(go_changes(before, after))
+            found.update(modules[path])
+        else:
+            try:
+                changes = npm.setdefault(path.removesuffix(name), [])
+                changes.extend(npm_changes(json.loads(before), json.loads(after), name != "package.json"))
+            except (AttributeError, ValueError, TypeError, KeyError, RecursionError) as error:
+                raise Hold("unreadable npm manifest or lockfile") from error
+    for changes in npm.values():
+        found.update(npm_versions(changes))
+    if not expected or found != expected:
+        raise Hold("manifest versions must match every signed dependency update")
+
+
+def validate_files(repo, base_sha, files, updates, head_branch, request, *, head_sha=None):
     if not files or any(row.get("status") != "modified" for row in files):
         raise Hold("files can only be modified")
     names = [row["filename"] for row in files]
-    if any(not row.get("patch") for row in files):
-        raise Hold("the complete diff must be available")
+    for row in files:
+        patch = (row.get("patch") or "").splitlines()
+        if not patch or sum(line.startswith("+") for line in patch) != row.get("additions") or (
+            sum(line.startswith("-") for line in patch) != row.get("deletions")
+        ):
+            raise Hold("the complete diff must be available")
     ecosystem = {
         "go_modules": "go",
         "npm_and_yarn": "npm",
@@ -195,7 +330,9 @@ def validate_files(repo, base_sha, files, updates, head_branch, request):
         allowed = MANIFESTS[ecosystem]
         if not all(name.rsplit("/", 1)[-1] in allowed for name in names):
             raise Hold("only supported manifests and lockfiles qualify")
-        return
+        if not head_sha or not SHA.fullmatch(head_sha):
+            raise Hold("both revisions are required to verify dependency versions")
+        return validate_manifests(repo, base_sha, head_sha, files, updates, request)
     if ecosystem != "actions":
         raise Hold("unsupported dependency ecosystem")
 
@@ -205,12 +342,7 @@ def validate_files(repo, base_sha, files, updates, head_branch, request):
         match = re.fullmatch(r"\.github/workflows/([A-Za-z0-9_-]+)\.ya?ml", name)
         if not match or match[1] not in CI_WORKFLOWS:
             raise Hold("production, release, and unclassified workflow changes require review")
-        if sum(line.startswith("+") for line in row["patch"].splitlines()) != row.get("additions") or (
-            sum(line.startswith("-") for line in row["patch"].splitlines()) != row.get("deletions")
-        ):
-            raise Hold("the complete workflow diff must be available")
-        response = request(f"repos/{repo}/contents/{name}?ref={base_sha}")
-        source = base64.b64decode(response["content"]).decode()
+        source = source_at(repo, name, base_sha, request)
         if PRIVILEGED_WORKFLOW.search(source):
             raise Hold("workflow with writes, publishing, or scoped secrets requires review")
         found.update(verify_workflow_patch(row["patch"], updates, request))
@@ -263,6 +395,9 @@ def check_pull(repo, branch, pr, required, request):
         commit["commit"].get("verification", {}).get("verified") is not True
     ):
         raise Hold("the current head must be a verified GitHub-signed Dependabot commit")
+    base = pr["base"]["sha"]
+    if not SHA.fullmatch(base) or [p.get("sha") for p in commit.get("parents", [])] != [base]:
+        raise Hold("the signed commit must build directly on the current base")
     updates = signed_updates(commit["commit"]["message"])
     if repo.lower() == "yeasy/mdpress":
         browser = {f"github.com/chromedp/{name}" for name in ("chromedp", "cdproto")}
@@ -273,7 +408,7 @@ def check_pull(repo, branch, pr, required, request):
     files = records(f"{path}/files?per_page=100", request=request)
     if len(files) != pr.get("changed_files"):
         raise Hold("the complete list of changed files must be available")
-    validate_files(repo, pr["base"]["sha"], files, updates, pr["head"]["ref"], request)
+    validate_files(repo, base, files, updates, pr["head"]["ref"], request, head_sha=head)
     checks = records(
         f"repos/{repo}/commits/{head}/check-runs?filter=latest&app_id={ACTIONS_APP_ID}&per_page=100",
         key="check_runs", request=request,
@@ -289,55 +424,164 @@ def check_pull(repo, branch, pr, required, request):
     return head
 
 
-def dispatch_after_merge(repo, branch, workflows, request):
-    failures = []
+def supports_dispatch(source):
+    # Inspect the trigger block only. A job or comment can have the same name.
+    trigger = re.search(r"""(?ms)^['"]?on['"]?[ \t]*:(.*?)(?=^[^ \t#\r\n]|\Z)""", source)
+    if not trigger:
+        return False
+    # Drop whole comment lines only. A '#' inside a quoted description must
+    # not hide a required input that follows it on the same line.
+    events = dedent(re.sub(r"(?m)^[ \t]*#.*$", "", trigger[1])).replace('"', "").replace("'", "").strip()
+    listed = re.fullmatch(r"\[([^\]]+)\](?:[ \t]+#.*)?", events)
+    if listed:
+        return "workflow_dispatch" in (name.strip() for name in listed[1].split(","))
+    if re.search(r"(?m)^(?:- +)?workflow_dispatch(?:[ \t]+#.*)?$", events):
+        return True
+    dispatch = re.search(r"(?ms)^workflow_dispatch[ \t]*:(.*?)(?=^\S|\Z)", events)
+    if not dispatch:
+        return False
+    body = dispatch[1].strip()
+    if not body or body == "{}":
+        return True
+    # Unsupported flow mappings, aliases and non-literal flags need review.
+    return not re.search(r"[{}&*]|\brequired\s*:(?![ \t]*false\b)", body, re.I)
+
+
+def dispatch_after_merge(repo, branch, workflows, request, *, number, sha):
+    failures = {}
     for filename in workflows:
         try:
+            # GitHub accepts a branch or tag here, not a commit SHA.
+            if request(f"repos/{repo}/branches/{quote(branch, safe='')}")["commit"]["sha"] != sha:
+                failures[filename] = "default branch moved"
+                continue
             receipt = request(
                 f"repos/{repo}/actions/workflows/{filename}/dispatches",
                 method="POST", data={"ref": branch},
             )
-        except (APIError, subprocess.TimeoutExpired) as error:
-            failures.append(f"{filename} ({type(error).__name__})")
+        except (APIError, subprocess.TimeoutExpired, json.JSONDecodeError, KeyError, TypeError) as error:
+            failures[filename] = type(error).__name__
             continue
         if not isinstance(receipt, dict) or type(receipt.get("workflow_run_id")) is not int:
-            failures.append(f"{filename} (no run ID returned)")
+            failures[filename] = "no run ID returned"
             continue
         print(f"Dispatched {filename}: https://github.com/{repo}/actions/runs/{receipt['workflow_run_id']}")
     if failures:
-        raise RuntimeError("Merge succeeded but workflow dispatch failed: " + ", ".join(failures))
+        print(f"::error::Dependency dispatch pending #{number} {sha} {','.join(failures)}", flush=True)
+        raise RuntimeError(
+            f"Merge succeeded but dispatch is unconfirmed for {failures}. "
+            "Re-run this job to check the run history and retry only missing dispatches."
+        )
 
 
-def process(repo, required, workflows, dry_run, request=api):
-    settings = request(f"repos/{repo}")
-    branch = settings["default_branch"]
-    branch_payload = request(f"repos/{repo}/branches/{quote(branch, safe='')}")
+def pending_dispatches(repo, run_id, attempt, request):
+    """Find unconfirmed dispatches from previous attempts of this run."""
+    pending = {}
+    for previous in range(1, attempt):
+        jobs = records(f"repos/{repo}/actions/runs/{run_id}/attempts/{previous}/jobs?per_page=100",
+                       key="jobs", request=request)
+        for job in jobs:
+            if job["conclusion"] != "failure":
+                continue
+            check = int(job["check_run_url"].rsplit("/", 1)[-1])
+            notes = records(f"repos/{repo}/check-runs/{check}/annotations?per_page=100", request=request)
+            for note in notes:
+                match = re.fullmatch(r"Dependency dispatch pending #(\d+) ([a-f0-9]{40}) ([\w.,-]+)",
+                                     note["message"].strip())
+                if match and note["annotation_level"] == "failure":
+                    pending.setdefault((match[1], match[2]), set()).update(match[3].split(","))
+
+    return pending
+
+
+def recover_dispatches(repo, branch, workflows, pending, request):
+    for (number, sha), names in pending.items():
+        # An annotation identifies a candidate. Validate against the configured
+        # workflows and the confirmed same-repository bot merge before retrying.
+        pr = request(f"repos/{repo}/pulls/{number}")
+        if (not names <= set(workflows) or not pr.get("merged") or pr["merge_commit_sha"] != sha or
+                pr["base"]["ref"] != branch or pr["user"]["login"] != BOT or
+                (pr["head"].get("repo") or {}).get("full_name") != repo or
+                (pr.get("merged_by") or {}).get("login") != "github-actions[bot]"):
+            raise RuntimeError(f"Review unverified dispatches for #{number} at {sha}")
+        query = urlencode({"event": "workflow_dispatch", "branch": branch, "head_sha": sha})
+        missing = []
+        for name in sorted(names):
+            runs = request(f"repos/{repo}/actions/workflows/{name}/runs?{query}")["workflow_runs"]
+            if runs:
+                print(f"Already dispatched {name} at {sha}: run {runs[0]['id']}")
+            else:
+                missing.append(name)
+        if missing:
+            dispatch_after_merge(repo, branch, missing, request, number=number, sha=sha)
+
+
+def merge_policy(settings, branch_payload, rules, required):
     if settings.get("allow_auto_merge") is not True:
         raise Hold("the repository auto-merge setting is disabled")
     if branch_payload.get("protected") is not True:
         raise Hold("the default branch needs protection and required checks")
-    protection = branch_payload.get("protection", {}).get("required_status_checks", {})
+    policy = branch_payload.get("protection") or {}
+    protection = policy.get("required_status_checks") or {}
+    strict = protection.get("strict")
     contexts = set(protection.get("contexts", []))
     contexts.update(item["context"] for item in protection.get("checks", []))
-    if not set(required) <= contexts:
-        rules = request(f"repos/{repo}/rules/branches/{quote(branch, safe='')}")
-        for rule in rules:
-            if rule.get("type") == "required_status_checks":
-                contexts.update(
-                    check["context"] for check in rule["parameters"]["required_status_checks"]
-                )
-        if not set(required) <= contexts:
-            raise Hold("the configured checks must be required on the default branch")
-    for filename in workflows:
-        workflow = request(f"repos/{repo}/actions/workflows/{filename}")
-        if workflow.get("state") != "active":
-            raise Hold(f"the configured post-merge workflow is inactive: {filename}")
-
     methods = (("merge", "allow_merge_commit"), ("squash", "allow_squash_merge"),
                ("rebase", "allow_rebase_merge"))
-    merge_method = next((method for method, setting in methods if settings.get(setting)), None)
+    allowed = {method for method, setting in methods if settings.get(setting)}
+    linear = policy.get("required_linear_history", {})
+    if linear is True or (isinstance(linear, dict) and linear.get("enabled")):
+        allowed.discard("merge")
+    for rule in rules:
+        kind = rule["type"]
+        options = rule.get("parameters") or {}
+        if kind == "required_status_checks":
+            contexts.update(check["context"] for check in options["required_status_checks"])
+            strict = strict or options.get("strict_required_status_checks_policy", False)
+        elif kind == "pull_request" and "allowed_merge_methods" in options:
+            allowed.intersection_update(options["allowed_merge_methods"])
+        elif kind == "required_linear_history":
+            allowed.discard("merge")
+        elif kind == "merge_queue":
+            raise Hold("this branch requires the merge queue")
+    if not set(required) <= contexts:
+        raise Hold("the configured checks must be required on the default branch")
+    # The branch summary for classic protection omits strict. Always verify the
+    # signed parent and live branch tip without requesting administration access.
+    if strict is False:
+        raise Hold("require the branch to be up to date before merging")
+    merge_method = next((method for method, _ in methods if method in allowed), None)
     if merge_method is None:
-        raise Hold("no supported repository merge method is configured")
+        raise Hold("no merge method is allowed by both the repository and the branch")
+    return merge_method
+
+
+def process(repo, required, workflows, dry_run, request=api, *, run_id=None, attempt=1):
+    settings = request(f"repos/{repo}")
+    branch = settings["default_branch"]
+    ref = quote(branch, safe="")
+    branch_path = f"repos/{repo}/branches/{ref}"
+    branch_payload = request(branch_path)
+    rules = records(f"repos/{repo}/rules/branches/{ref}?per_page=100", request=request)
+    pending = {}
+    if workflows and not dry_run and attempt > 1:
+        pending = pending_dispatches(repo, run_id, attempt, request)
+    try:
+        merge_method = merge_policy(settings, branch_payload, rules, required)
+        for filename in workflows:
+            workflow = request(f"repos/{repo}/actions/workflows/{filename}")
+            if workflow.get("state") != "active":
+                raise Hold(f"the configured post-merge workflow is inactive: {filename}")
+            source = source_at(repo, f".github/workflows/{filename}", branch_payload["commit"]["sha"], request)
+            if not supports_dispatch(source):
+                raise Hold(f"{filename} must enable workflow_dispatch before merging")
+    except Hold as hold:
+        if pending:
+            raise RuntimeError(f"Unresolved post-merge dispatches: {hold}") from hold
+        raise
+    if pending:
+        recover_dispatches(repo, branch, workflows, pending, request)
+        return
     query = urlencode({"state": "open", "base": branch, "per_page": 100})
     pulls = records(f"repos/{repo}/pulls?{query}", request=request)
     for listed in pulls:
@@ -348,11 +592,16 @@ def process(repo, required, workflows, dry_run, request=api):
         try:
             pr = settled_pull(path, request)
             head = check_pull(repo, branch, pr, required, request)
-            if dry_run:
-                print(f"#{number} eligible at {head}")
-                continue
-            if pull_identity(settled_pull(path, request), repo, branch) != head:
+            fresh = settled_pull(path, request)
+            if pull_identity(fresh, repo, branch) != head:
                 raise Hold("head changed after checks were verified")
+            base = pr["base"]["sha"]
+            if (branch_payload["commit"]["sha"] != base or fresh["base"]["sha"] != base or
+                    request(branch_path)["commit"]["sha"] != base):
+                raise Hold("base changed after checks were verified")
+            if dry_run:
+                print(f"#{number} eligible at {head} via {merge_method}")
+                continue
             try:
                 response = request(
                     f"{path}/merge", method="PUT", data={"sha": head, "merge_method": merge_method},
@@ -363,8 +612,11 @@ def process(repo, required, workflows, dry_run, request=api):
                 raise Hold("GitHub rejected the guarded merge; recheck the PR") from error
             if not response or response.get("merged") is not True:
                 raise Hold("GitHub did not confirm the merge")
-            print(f"#{number} merged at {head}", flush=True)
-            dispatch_after_merge(repo, branch, workflows, request)
+            sha = response.get("sha", "")
+            if not SHA.fullmatch(sha):
+                raise RuntimeError(f"#{number} was merged without a confirmed merge SHA. Verify dispatches.")
+            print(f"#{number} merged at {sha}", flush=True)
+            dispatch_after_merge(repo, branch, workflows, request, number=number, sha=sha)
         except Hold as hold:
             print(f"#{number} held: {hold}")
 
@@ -374,7 +626,8 @@ def string_list(name, *, required=False, pattern=None):
     if (
         not isinstance(values, list) or (required and not values) or
         any(not isinstance(value, str) or not value.strip() or
-            (pattern is not None and not pattern.fullmatch(value)) for value in values)
+            (pattern is not None and not pattern.fullmatch(value)) for value in values) or
+        len(values) != len(set(values))
     ):
         raise ValueError(f"Invalid input: {name}")
     return values
@@ -392,7 +645,8 @@ def main():
     if not os.environ.get("GH_TOKEN"):
         raise ValueError("GH_TOKEN is required")
     try:
-        process(repo, required, workflows, mode == "true")
+        process(repo, required, workflows, mode == "true",
+                run_id=os.environ.get("GITHUB_RUN_ID"), attempt=int(os.getenv("GITHUB_RUN_ATTEMPT", "1")))
     except Hold as hold:
         print(f"Held: {hold}")
 
